@@ -94,4 +94,4 @@ Privado — Pacho Motos.
 
 ---
 
-> **Bitácora de Buzz Lightyear:** Ya está listo. 🚀
+> **Bitácora de Buzz Lightyear:** Ya está listo. Na mentira aún no esta listo 
