@@ -44,7 +44,6 @@ export default async function FacturaDetallePage(props: {
   try {
     config = await getConfiguracion();
   } catch {
-    // Offline
   }
 
   // Equivalencias del total en otras monedas (solo visual, tasa vigente).

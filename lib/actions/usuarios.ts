@@ -107,13 +107,14 @@ export async function crearUsuario(
   let advertenciaEmpleado: string | undefined;
   if (authUser.user?.id) {
     const porcentajeInicial = parsed.data.rol === "administrador" ? 100 : 30;
-    const { error: empError } = await admin.from("empleados").insert({
+const { error: empError } = await admin.from("empleados").insert({
       usuario_id: authUser.user.id,
       nombre: parsed.data.nombre,
       telefono: null,
       porcentaje_comision: porcentajeInicial,
       activo: true,
-    });
+      es_dueno: parsed.data.rol === "administrador",
+    } as Partial<{ es_dueno: boolean }>);
     if (empError) {
       // No se revierte el usuario: se puede vincular el empleado
       // manualmente después. Pero se avisa para que no pase desapercibido.

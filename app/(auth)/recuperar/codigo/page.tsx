@@ -8,11 +8,10 @@ export const metadata: Metadata = {
   title: "Ingresar código — Pacho Motos",
 };
 
-// Cache Components: lee searchParams (runtime) en el servidor.
 export const instant = false;
 
+// Flujo apagado (ver lib/auth/recuperacion.ts): ni por URL directa.
 export default async function CodigoPage(props: PageProps<"/recuperar/codigo">) {
-  // Flujo apagado (ver lib/auth/recuperacion.ts): ni por URL directa.
   if (!RECUPERACION_HABILITADA) redirect("/login");
   const search = await props.searchParams;
   const email =
