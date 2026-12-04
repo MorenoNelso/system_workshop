@@ -223,8 +223,10 @@ Paleta oficial **Pacho Motos** (definida en `app/globals.css` como tokens `brand
   `rebase`, `reset`, `checkout/switch`, `tag`, `stash`, `add`, `rm`, `cherry-pick`, etc.
   Los comandos de escritura Git se le entregan al usuario para que los ejecute él.
 - **Base de datos solo lectura.** Prohibido ejecutar SQL/migraciones/RPC contra Supabase,
-  o modificar el esquema o datos. Solo se leen los `.sql` del repo. Para aplicar una
-  migración: pedir permiso primero y entregar el SQL al usuario.
+  o modificar el esquema o datos, sin permiso explícito. Las migraciones viven en
+  `supabase/migrations/` y se aplican con el flujo Supabase CLI (`supabase login`,
+  `supabase link --project-ref <ref>`, `npm run db:push`). Antes de un `db:push` hay que
+  pedir permiso y verificar `npm run db:status`; nunca improvisar SQL contra la BD.
 - **Variables de entorno / secretos:** no crear, editar ni exponer `.env*` sin permiso.
 - **Idioma del código:** todos los cambios nuevos y comentarios van en **inglés**, y los
   comentarios no deben ser redundantes ni obvios. Los commits también se escriben en inglés.
