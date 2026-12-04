@@ -898,9 +898,9 @@ export async function anularFactura(id: string, motivo?: string): Promise<Action
 }
 
 /**
- * Elimina una factura y todos sus registros asociados (pagos, detalles).
- * Solo `administrador`. Devuelve automáticamente el stock de repuestos de
- * venta directa al inventario. Si falla la devolución de stock, aborta.
+ * Deletes an invoice and its related rows (payments, details) atomically.
+ * Admin only. Direct-sale stock is returned in the same transaction, so a
+ * partial failure leaves the invoice and stock untouched.
  */
 export async function deleteFactura(id: string): Promise<ActionResult> {
   const user = await requireRole("administrador");
@@ -913,7 +913,7 @@ export async function deleteFactura(id: string): Promise<ActionResult> {
 
   const { data: factura, error } = await supabase
     .from("facturas")
-    .select("id, estado_pago, orden_id")
+    .select("id, estado_pago")
     .eq("id", id)
     .single();
   if (error || !factura) {
@@ -928,53 +928,18 @@ export async function deleteFactura(id: string): Promise<ActionResult> {
     };
   }
 
-  const { data: repuestos, error: repErr } = await supabase
-    .from("factura_detalle_repuestos")
-    .select("repuesto_id, cantidad")
-    .eq("factura_id", id);
-
-  if (repErr) {
+  const { error: rpcErr } = await supabase.rpc("eliminar_factura_atomica", {
+    p_factura_id: id,
+  });
+  if (rpcErr) {
+    const known = [
+      "La factura no existe",
+      "No se puede eliminar una factura pagada. Anúlala primero para reversar el inventario.",
+    ].find((message) => rpcErr.message?.includes(message));
     return {
       ok: false,
-      error: "No se pudo verificar el inventario de la factura.",
+      error: known ?? "No se pudo eliminar la factura. Intenta de nuevo.",
     };
-  }
-
-  if (repuestos && repuestos.length > 0) {
-    const movimientos = repuestos.map((r) => ({
-      repuesto_id: r.repuesto_id,
-      tipo: "entrada" as const,
-      cantidad: r.cantidad,
-      motivo: "Devolución por eliminación de factura",
-      usuario_id: user.id,
-    }));
-    const { error: movErr } = await supabase
-      .from("movimientos_inventario")
-      .insert(movimientos);
-    if (movErr) {
-      return {
-        ok: false,
-        error:
-          "No se pudo devolver el stock al inventario. La factura no fue eliminada.",
-      };
-    }
-  }
-
-  const [pagosDel, repDetDel, servDetDel] = await Promise.all([
-    supabase.from("pagos").delete().eq("factura_id", id),
-    supabase.from("factura_detalle_repuestos").delete().eq("factura_id", id),
-    supabase.from("factura_detalle_servicios").delete().eq("factura_id", id),
-  ]);
-  if (pagosDel.error || repDetDel.error || servDetDel.error) {
-    return { ok: false, error: friendlyDbError("eliminar los registros asociados de la factura") };
-  }
-
-  const { error: delErr } = await supabase
-    .from("facturas")
-    .delete()
-    .eq("id", id);
-  if (delErr) {
-    return { ok: false, error: friendlyDbError("eliminar la factura") };
   }
 
   touch(PATH);

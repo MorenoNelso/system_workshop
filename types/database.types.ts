@@ -649,8 +649,16 @@ export interface Database {
         Returns: Rol | null;
       };
       try_lock: {
-        Args: { lock_id: number };
+        Args: { p_key: string; p_ttl_seconds?: number };
         Returns: boolean;
+      };
+      release_lock: {
+        Args: { p_key: string };
+        Returns: void;
+      };
+      eliminar_factura_atomica: {
+        Args: { p_factura_id: string };
+        Returns: { ok: boolean };
       };
       check_rate_limit: {
         Args: { p_id: string; p_max: number; p_window_ms: number };
