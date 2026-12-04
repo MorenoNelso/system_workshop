@@ -136,7 +136,7 @@ export function EmpleadosClient({ initialRows, resumen, userRole }: Props) {
       delete: { label: "eliminar", run: (id) => deleteEmpleado(id) },
       ...perms,
     }),
-    [resumenMap, perms],
+    [resumenMap, perms, userRole],
   );
 
   return <CrudClient config={config} rows={initialRows} />;

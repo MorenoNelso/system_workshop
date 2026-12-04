@@ -16,8 +16,38 @@ import {
   type ActionResult,
 } from "@/lib/actions/_crud-helpers";
 import { calcularComision } from "@/lib/comisiones";
+import { ordenYaTieneFactura } from "@/lib/facturas-utils";
 
 const PATH = "/ordenes";
+
+type SupabaseClient = Awaited<ReturnType<typeof db>>;
+
+/**
+ * Details can only change while the order is open: neither delivered nor
+ * linked to an active invoice. Returns an error result when blocked.
+ */
+async function assertOrderEditable(
+  supabase: SupabaseClient,
+  ordenId: string,
+): Promise<ActionResult | null> {
+  const { data: orden, error } = await supabase
+    .from("ordenes_servicio")
+    .select("id, estado, factura:facturas(id, estado_pago)")
+    .eq("id", ordenId)
+    .single();
+
+  if (error || !orden) return { ok: false, error: "La orden no existe." };
+  if (orden.estado === "entregado") {
+    return { ok: false, error: "No se puede modificar una orden entregada." };
+  }
+  if (ordenYaTieneFactura((orden as { factura?: unknown }).factura)) {
+    return {
+      ok: false,
+      error: "No se puede modificar una orden que ya tiene una factura activa.",
+    };
+  }
+  return null;
+}
 
 /* ------------------------------------------------------------------ */
 /* Formas de los datos que consumen los componentes                    */
@@ -286,6 +316,9 @@ export async function agregarRepuestoAOrden(raw: unknown): Promise<ActionResult>
     if (existente) return { ok: true, data: existente };
   }
 
+  const blocked = await assertOrderEditable(supabase, orden_id);
+  if (blocked) return blocked;
+
   // 1. Obtener datos actuales del repuesto para validar stock y tomar snapshot
   const { data: repuesto, error: repError } = await supabase
     .from("repuestos")
@@ -355,19 +388,8 @@ export async function eliminarRepuestoDeOrden(
   const user = await requireUser();
   const supabase = await db();
 
-  // Verificar que la orden esté en estado que permita modificaciones
-  const { data: orden, error: ordErr } = await supabase
-    .from("ordenes_servicio")
-    .select("id, estado")
-    .eq("id", ordenId)
-    .single();
-
-  if (ordErr || !orden) {
-    return { ok: false, error: "La orden no existe." };
-  }
-  if (orden.estado === "terminado" || orden.estado === "entregado") {
-    return { ok: false, error: "No se pueden modificar órdenes terminadas o entregadas." };
-  }
+  const blocked = await assertOrderEditable(supabase, ordenId);
+  if (blocked) return blocked;
 
   // 1. Consultar el detalle para saber qué repuesto y cantidad devolver
   const { data: detalle, error: getErr } = await supabase
@@ -429,16 +451,8 @@ export async function agregarManoObraAOrden(raw: unknown): Promise<ActionResult>
     if (existente) return { ok: true, data: existente };
   }
 
-  // Validar que la orden esté en estado modificable
-  const { data: orden } = await supabase
-    .from("ordenes_servicio")
-    .select("estado")
-    .eq("id", orden_id)
-    .single();
-  if (!orden) return { ok: false, error: "La orden no existe." };
-  if (orden.estado === "entregado") {
-    return { ok: false, error: "No se puede agregar mano de obra a una orden entregada." };
-  }
+  const blocked = await assertOrderEditable(supabase, orden_id);
+  if (blocked) return blocked;
 
   // 1. Obtener comisión configurada en el empleado si no vino explícita
   let porcentajeComision = parsed.data.porcentaje_comision_aplicado ?? null;
@@ -497,6 +511,10 @@ export async function eliminarManoObraDeOrden(
 ): Promise<ActionResult> {
   await requireEliminar("ordenes");
   const supabase = await db();
+
+  const blocked = await assertOrderEditable(supabase, ordenId);
+  if (blocked) return blocked;
+
   const { error } = await supabase
     .from("orden_detalle_mano_obra")
     .delete()

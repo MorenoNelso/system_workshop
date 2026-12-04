@@ -20,6 +20,17 @@ export type AuthState = {
   status: "anon" | "mfa_pending" | "authed";
 };
 
+/** True only for connectivity failures, never for invalid/expired tokens. */
+function isNetworkAuthError(error: unknown): boolean {
+  if (!error) return false;
+  const name = (error as { name?: string }).name ?? "";
+  const message = (error as { message?: string }).message ?? "";
+  return (
+    name === "AuthRetryableFetchError" ||
+    /fetch|network|timeout|ECONN/i.test(message)
+  );
+}
+
 /**
  * Estado de autenticación sin consultar la DB:
  * - "anon": sin sesión.
@@ -31,28 +42,33 @@ export type AuthState = {
 export async function getAuthState(): Promise<AuthState> {
   const supabase = await createClient();
 
+  let user = null;
+  let error: unknown = null;
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      // Fallback offline: verificar si hay cookies de sesión
-      const fallback = await getUserFromCookies();
-      return fallback ? { status: "authed" } : { status: "anon" };
-    }
+    const result = await supabase.auth.getUser();
+    user = result.data.user;
+    error = result.error;
+  } catch (err) {
+    error = err;
+  }
 
+  if (!user) {
+    if (!isNetworkAuthError(error)) return { status: "anon" };
+    const fallback = await getUserFromCookies();
+    return fallback ? { status: "authed" } : { status: "anon" };
+  }
+
+  try {
     const { data: aal } =
       await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (aal?.currentLevel === "aal1" && aal?.nextLevel === "aal2") {
       return { status: "mfa_pending" };
     }
-
-    return { status: "authed" };
   } catch {
-    // Error de red: si hay cookies, asumir authed (offline mode)
-    const fallback = await getUserFromCookies();
-    return fallback ? { status: "authed" } : { status: "anon" };
+    // Offline: cannot verify MFA, keep the current session state.
   }
+
+  return { status: "authed" };
 }
 
 /**
@@ -82,15 +98,19 @@ async function getUserFromCookies(): Promise<SessionUser | null> {
       // ya es un JWT directo
     }
 
-    // Decodificar el payload del JWT (sin validación — solo para datos offline)
+    // Decode the JWT payload without signature verification: this only runs
+    // on connectivity failures and must still reject expired tokens.
     const parts = token.split(".");
     if (parts.length !== 3) return null;
-    const payload = JSON.parse(atob(parts[1]));
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(base64));
 
     // Los claims estándar de Supabase Auth
     const sub = payload.sub as string | undefined;
     const email = payload.email as string | undefined;
+    const exp = payload.exp as number | undefined;
     if (!sub || !email) return null;
+    if (typeof exp === "number" && exp * 1000 <= Date.now()) return null;
 
     return {
       id: sub,
@@ -117,9 +137,13 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
 
   let user = null;
   try {
-    const {
-      data: { user: authUser },
-    } = await supabase.auth.getUser();
+    const { data: { user: authUser }, error } = await supabase.auth.getUser();
+    if (error) {
+      // Only connectivity failures may fall back to the unverified cookie.
+      if (!isNetworkAuthError(error)) return null;
+      Sentry.captureException(error, { extra: { source: "getUser" } });
+      return getUserFromCookies();
+    }
     user = authUser;
   } catch (err) {
     // Error de red: intentar leer usuario de las cookies JWT
@@ -127,10 +151,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     return getUserFromCookies();
   }
 
-  if (!user) {
-    // Sin usuario de Supabase: intentar cookies como fallback offline
-    return getUserFromCookies();
-  }
+  if (!user) return null;
 
   // Sesión débil (2FA pendiente): no cuenta como autenticado.
   try {

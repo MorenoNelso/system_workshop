@@ -60,11 +60,11 @@ Abre [http://localhost:3000](http://localhost:3000).
 | `npm run build` | Build de producción |
 | `npm run start` | Iniciar en producción |
 | `npm run lint` | ESLint |
-| `npm run test` | Vitest (53 tests) |
+| `npm run test` | Vitest (116 tests) |
 
 ## Base de datos
 
-19 tablas con RLS activo. Documentación en `docs/`:
+21 tablas con RLS activo. Documentación en `docs/`:
 
 - `esquema-bd-taller-motos.md` — esquema completo
 - `funciones-triggers-taller-motos.sql` — triggers de negocio
@@ -91,7 +91,3 @@ Hosting en Netlify. Configuración en `netlify.toml`.
 ## Licencia
 
 Privado — Pacho Motos.
-
----
-
-> **Bitácora de Buzz Lightyear:** Ya está listo. Na mentira aún no esta listo 

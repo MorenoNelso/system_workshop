@@ -22,6 +22,23 @@ import { calcularComision } from "@/lib/comisiones";
 
 const PATH = "/facturas";
 
+type SupabaseClient = Awaited<ReturnType<typeof db>>;
+
+/**
+ * Removes a partially created direct-sale invoice. Used when a later step
+ * fails before any inventory movement was applied, so stock is untouched.
+ */
+async function cleanupDirectInvoice(
+  supabase: SupabaseClient,
+  facturaId: string,
+): Promise<void> {
+  await Promise.all([
+    supabase.from("factura_detalle_repuestos").delete().eq("factura_id", facturaId),
+    supabase.from("factura_detalle_servicios").delete().eq("factura_id", facturaId),
+  ]);
+  await supabase.from("facturas").delete().eq("id", facturaId);
+}
+
 /* ------------------------------------------------------------------ */
 /* Formas de los datos que consumen los componentes                    */
 /* ------------------------------------------------------------------ */
@@ -103,6 +120,8 @@ export interface PagoRow {
   moneda_id: string;
   metodo_pago: string | null;
   fecha: string;
+  /** Rate frozen at payment time: payment currency -> invoice currency. */
+  tasa_aplicada: number | null;
 }
 
 export interface FacturaDetail extends FacturaRow {
@@ -340,7 +359,11 @@ export async function getFacturaById(id: string): Promise<FacturaDetail | null> 
   try {
     const tasasDetalle = await getTasasVigentes(supabase);
     for (const p of ((f as unknown as { pagos?: PagoRow[] }).pagos ?? [])) {
-      const conv = convertir(Number(p.monto), p.moneda_id, f.moneda_id, tasasDetalle);
+      const monto = Number(p.monto);
+      const conv =
+        p.tasa_aplicada !== null && p.tasa_aplicada !== undefined
+          ? monto * Number(p.tasa_aplicada)
+          : convertir(monto, p.moneda_id, f.moneda_id, tasasDetalle);
       if (conv !== null) cobrado += conv;
     }
   } catch {
@@ -660,6 +683,8 @@ export async function createFacturaDirecta(raw: unknown): Promise<ActionResult> 
 
   const facturaId = (factura as { id: string }).id;
 
+  // Details are written first; inventory movements go last. If anything fails
+  // before the movements, no stock was touched and the invoice is removed.
   if (repuestosData.length > 0) {
     const { error: repDetErr } = await supabase
       .from("factura_detalle_repuestos")
@@ -667,21 +692,8 @@ export async function createFacturaDirecta(raw: unknown): Promise<ActionResult> 
         repuestosData.map((r) => ({ ...r, factura_id: facturaId })),
       );
     if (repDetErr) {
+      await cleanupDirectInvoice(supabase, facturaId);
       return { ok: false, error: friendlyDbError("guardar los repuestos de la factura") };
-    }
-
-    // Batch: insert all inventory movements in one query
-    const { error: movErr } = await supabase.from("movimientos_inventario").insert(
-      repuestosData.map((r) => ({
-        repuesto_id: r.repuesto_id,
-        tipo: "salida",
-        cantidad: r.cantidad,
-        motivo: "Venta directa (sin orden de servicio)",
-        usuario_id: user.id,
-      })),
-    );
-    if (movErr) {
-      return { ok: false, error: friendlyDbError("registrar los movimientos de inventario") };
     }
   }
 
@@ -692,7 +704,24 @@ export async function createFacturaDirecta(raw: unknown): Promise<ActionResult> 
         serviciosData.map((s) => ({ ...s, factura_id: facturaId })),
       );
     if (servDetErr) {
+      await cleanupDirectInvoice(supabase, facturaId);
       return { ok: false, error: friendlyDbError("guardar los servicios de la factura") };
+    }
+  }
+
+  if (repuestosData.length > 0) {
+    const { error: movErr } = await supabase.from("movimientos_inventario").insert(
+      repuestosData.map((r) => ({
+        repuesto_id: r.repuesto_id,
+        tipo: "salida",
+        cantidad: r.cantidad,
+        motivo: "Venta directa (sin orden de servicio)",
+        usuario_id: user.id,
+      })),
+    );
+    if (movErr) {
+      await cleanupDirectInvoice(supabase, facturaId);
+      return { ok: false, error: friendlyDbError("registrar los movimientos de inventario") };
     }
   }
 
@@ -741,15 +770,19 @@ export async function registrarPago(raw: unknown): Promise<ActionResult> {
 
   const tasas = await getTasasVigentes(supabase);
 
-  // Abonos previos convertidos a la moneda de la factura.
+  // Previous payments converted with their frozen rate when available.
   const { data: pagosPrevios } = await supabase
     .from("pagos")
-    .select("monto, moneda_id")
+    .select("monto, moneda_id, tasa_aplicada")
     .eq("factura_id", factura_id);
 
   let cobradoPrevio = 0;
   for (const p of pagosPrevios ?? []) {
-    const conv = convertir(Number(p.monto), p.moneda_id, factura.moneda_id, tasas);
+    const monto = Number(p.monto);
+    const conv =
+      p.tasa_aplicada !== null && p.tasa_aplicada !== undefined
+        ? monto * Number(p.tasa_aplicada)
+        : convertir(monto, p.moneda_id, factura.moneda_id, tasas);
     if (conv === null) {
       return {
         ok: false,
@@ -781,11 +814,17 @@ export async function registrarPago(raw: unknown): Promise<ActionResult> {
     };
   }
 
+  const tasaAplicada =
+    moneda_id === factura.moneda_id
+      ? 1
+      : Number((pagoConvertido / monto).toFixed(6));
+
   const { error: pagoErr } = await supabase.from("pagos").insert({
     factura_id,
     monto,
     moneda_id,
     metodo_pago,
+    tasa_aplicada: tasaAplicada,
   });
   if (pagoErr) {
     return { ok: false, error: friendlyDbError("registrar el pago") };

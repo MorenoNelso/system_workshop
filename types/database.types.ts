@@ -214,6 +214,7 @@ export interface Database {
           moneda_salario_id: string | null;
           porcentaje_comision: number | null;
           activo: boolean;
+          es_dueno: boolean;
         }>;
         Insert: Insert<{
           usuario_id?: string | null;
@@ -225,6 +226,7 @@ export interface Database {
           moneda_salario_id?: string | null;
           porcentaje_comision?: number | null;
           activo?: boolean;
+          es_dueno?: boolean;
         }>;
         Update: Update<{
           usuario_id?: string | null;
@@ -236,6 +238,7 @@ export interface Database {
           moneda_salario_id?: string | null;
           porcentaje_comision?: number | null;
           activo?: boolean;
+          es_dueno?: boolean;
         }>;
         Relationships: [];
       };
@@ -501,6 +504,7 @@ export interface Database {
           moneda_id: string;
           metodo_pago: string | null;
           fecha: string;
+          tasa_aplicada: number | null;
         }>;
         Insert: Insert<{
           factura_id: string;
@@ -508,6 +512,7 @@ export interface Database {
           moneda_id: string;
           metodo_pago?: string | null;
           fecha?: string;
+          tasa_aplicada?: number | null;
         }>;
         Update: Update<{
           factura_id?: string;
@@ -515,6 +520,7 @@ export interface Database {
           moneda_id?: string;
           metodo_pago?: string | null;
           fecha?: string;
+          tasa_aplicada?: number | null;
         }>;
         Relationships: [];
       };

@@ -281,6 +281,44 @@ export async function getIngresosPorMecanico(): Promise<{
     entry.cantidadServicios += 1;
   }
 
+  // Direct-sale services (quick sales) also generate commissions.
+  const { data: directos } = await supabase
+    .from("factura_detalle_servicios")
+    .select("monto, comision_calculada, moneda_id, empleado:empleados(id, nombre)");
+
+  const filasDirectas = (directos ?? []) as unknown as {
+    monto: number;
+    comision_calculada: number | null;
+    moneda_id: string;
+    empleado: { id: string; nombre: string } | null;
+  }[];
+
+  for (const f of filasDirectas) {
+    if (!f.empleado) continue;
+    const key = f.empleado.id;
+    let entry = porMecanico.get(key);
+    if (!entry) {
+      entry = {
+        empleadoId: key,
+        nombre: f.empleado.nombre,
+        totalComision: 0,
+        totalManoObra: 0,
+        cantidadServicios: 0,
+      };
+      porMecanico.set(key, entry);
+    }
+    const convMO = convertir(Number(f.monto), f.moneda_id, monedaBase.id, tasas);
+    if (convMO !== null) entry.totalManoObra += convMO;
+    const convCom = convertir(
+      Number(f.comision_calculada ?? 0),
+      f.moneda_id,
+      monedaBase.id,
+      tasas,
+    );
+    if (convCom !== null) entry.totalComision += convCom;
+    entry.cantidadServicios += 1;
+  }
+
   // Trabajos como ayudante: también son ganancia del que ayudó.
   // Lectura plana (sin joins) + nombres por lote.
   const { data: ayudas } = await supabase
@@ -367,15 +405,28 @@ export async function getVentasPorRango(
 
   // Cobrado real = suma de pagos (las cuotas aportan parcial).
   const idsVigentes = filas.filter((f) => f.estado_pago !== "anulada").map((f) => f.id);
+  const monedaPorFactura = new Map(filas.map((f) => [f.id, f.moneda_id]));
   const cobradoPorFactura: Record<string, number> = {};
   if (idsVigentes.length > 0) {
     const { data: pagos } = await supabase
       .from("pagos")
-      .select("factura_id, monto, moneda_id")
+      .select("factura_id, monto, moneda_id, tasa_aplicada")
       .in("factura_id", idsVigentes);
     for (const p of pagos ?? []) {
       const fid = p.factura_id as string;
-      const convPago = convertir(Number(p.monto), p.moneda_id as string, monedaBase.id, tasas);
+      const monedaFactura = monedaPorFactura.get(fid);
+      if (!monedaFactura) continue;
+
+      // Prefer the frozen rate: convert payment -> invoice currency -> base.
+      const convPago =
+        p.tasa_aplicada !== null && p.tasa_aplicada !== undefined
+          ? convertir(
+              Number(p.monto) * Number(p.tasa_aplicada),
+              monedaFactura,
+              monedaBase.id,
+              tasas,
+            )
+          : convertir(Number(p.monto), p.moneda_id as string, monedaBase.id, tasas);
       if (convPago === null) continue;
       cobradoPorFactura[fid] = (cobradoPorFactura[fid] ?? 0) + convPago;
     }

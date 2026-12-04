@@ -2,6 +2,7 @@
 
 import { empleadoSchema, validate } from "@/lib/schemas";
 import { requireRole } from "@/lib/auth/session";
+import { convertir, getTasasVigentes } from "@/lib/currency";
 import {
   db,
   friendlyDbError,
@@ -147,44 +148,50 @@ export async function getResumenEmpleados(): Promise<ResumenEmpleado[]> {
   await requireRole("administrador");
   const supabase = await db();
 
-  // Ejecutar las 3 queries en paralelo
-  const [{ data: moOrdenes }, { data: moDirecta }, { data: moAyudantes }] = await Promise.all([
-    supabase
-      .from("orden_detalle_mano_obra")
-      .select("empleado_id, comision_calculada"),
-    supabase
-      .from("factura_detalle_servicios")
-      .select("empleado_id, comision_calculada"),
-    supabase
-      .from("orden_detalle_mano_obra")
-      .select("ayudante_id, ayudante_monto"),
-  ]);
+  // Ejecutar las 4 queries en paralelo
+  const [{ data: moOrdenes }, { data: moDirecta }, { data: moAyudantes }, { data: monedas }] =
+    await Promise.all([
+      supabase
+        .from("orden_detalle_mano_obra")
+        .select("empleado_id, comision_calculada, moneda_id"),
+      supabase
+        .from("factura_detalle_servicios")
+        .select("empleado_id, comision_calculada, moneda_id"),
+      supabase
+        .from("orden_detalle_mano_obra")
+        .select("ayudante_id, ayudante_monto, moneda_id"),
+      supabase.from("monedas").select("id, codigo").order("codigo"),
+    ]);
 
-  // Construir mapa de resumen
+  const monedaBase = (monedas ?? [])[0];
+  if (!monedaBase) return [];
+  const tasas = await getTasasVigentes(supabase);
+
+  // Construir mapa de resumen (todo convertido a la moneda base)
   const resumen: Record<string, { total: number; trabajos: number }> = {};
 
+  function agregar(
+    id: string | null,
+    monto: number | null,
+    monedaId: string,
+  ): void {
+    if (!id) return;
+    if (!resumen[id]) resumen[id] = { total: 0, trabajos: 0 };
+    const conv = convertir(Number(monto ?? 0), monedaId, monedaBase.id, tasas);
+    if (conv !== null) resumen[id].total += conv;
+    resumen[id].trabajos += 1;
+  }
+
   for (const item of moOrdenes ?? []) {
-    const eid = item.empleado_id;
-    if (!eid) continue;
-    if (!resumen[eid]) resumen[eid] = { total: 0, trabajos: 0 };
-    resumen[eid].total += Number(item.comision_calculada ?? 0);
-    resumen[eid].trabajos += 1;
+    agregar(item.empleado_id, item.comision_calculada, item.moneda_id);
   }
 
   for (const item of moDirecta ?? []) {
-    const eid = item.empleado_id;
-    if (!eid) continue;
-    if (!resumen[eid]) resumen[eid] = { total: 0, trabajos: 0 };
-    resumen[eid].total += Number(item.comision_calculada ?? 0);
-    resumen[eid].trabajos += 1;
+    agregar(item.empleado_id, item.comision_calculada, item.moneda_id);
   }
 
   for (const item of moAyudantes ?? []) {
-    const aid = item.ayudante_id;
-    if (!aid) continue;
-    if (!resumen[aid]) resumen[aid] = { total: 0, trabajos: 0 };
-    resumen[aid].total += Number(item.ayudante_monto ?? 0);
-    resumen[aid].trabajos += 1;
+    agregar(item.ayudante_id, item.ayudante_monto, item.moneda_id);
   }
 
   // Obtener nombres de empleados
