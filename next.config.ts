@@ -6,6 +6,18 @@ const isDev = process.env.NODE_ENV === "development";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 
+function originFromUrl(value: string | undefined): string {
+  if (!value) return "";
+  try {
+    return new URL(value).origin;
+  } catch {
+    return "";
+  }
+}
+
+const sentryOrigin = originFromUrl(process.env.NEXT_PUBLIC_SENTRY_DSN);
+const sentrySource = sentryOrigin ? ` ${sentryOrigin}` : "";
+
 const securityHeaders = [
   {
     key: "Strict-Transport-Security",
@@ -36,9 +48,9 @@ const securityHeaders = [
             "default-src 'self'",
             "script-src 'self' 'unsafe-inline'",
             "style-src 'self' 'unsafe-inline'",
-            `img-src 'self' data: ${supabaseUrl} https://o4511990296346624.ingest.us.sentry.io`,
+            `img-src 'self' data: ${supabaseUrl}${sentrySource}`,
             "font-src 'self'",
-            `connect-src 'self' ${supabaseUrl} wss://${supabaseUrl.replace("https://", "")} https://o4511990296346624.ingest.us.sentry.io`,
+            `connect-src 'self' ${supabaseUrl} wss://${supabaseUrl.replace("https://", "")}${sentrySource}`,
             "worker-src 'self' blob:",
             "frame-ancestors 'none'",
             "base-uri 'self'",

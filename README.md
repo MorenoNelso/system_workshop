@@ -61,14 +61,16 @@ Abre [http://localhost:3000](http://localhost:3000).
 | `npm run start` | Iniciar en producción |
 | `npm run lint` | ESLint |
 | `npm run test` | Vitest (116 tests) |
+| `npm run db:link` | Vincular el proyecto de Supabase |
+| `npm run db:status` | Ver migraciones locales vs. remotas |
+| `npm run db:check` | Simular `db push` sin aplicar |
+| `npm run db:push` | Aplicar migraciones pendientes a Supabase |
 
 ## Base de datos
 
-21 tablas con RLS activo. Documentación en `docs/`:
-
-- `esquema-bd-taller-motos.md` — esquema completo
-- `funciones-triggers-taller-motos.sql` — triggers de negocio
-- `migracion-*.sql` — migraciones post-esquema
+21 tablas con RLS activo. El esquema y las migraciones viven en
+`supabase/migrations/` y se aplican con el flujo de Supabase CLI
+(`npm run db:link` una vez, luego `npm run db:push`).
 
 ## Seguridad
 
