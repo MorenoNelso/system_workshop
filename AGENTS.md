@@ -216,6 +216,23 @@ Paleta oficial **Pacho Motos** (definida en `app/globals.css` como tokens `brand
 
 ---
 
+## Reglas de Git y Base de Datos (obligatorias)
+
+- **Git solo lectura.** Permitido: `git status`, `log`, `diff`, `show`, `branch`, `blame`, `grep`, `ls-files`.
+  Prohibido sin permiso explícito del usuario: `commit`, `push`, `pull`, `fetch`, `merge`,
+  `rebase`, `reset`, `checkout/switch`, `tag`, `stash`, `add`, `rm`, `cherry-pick`, etc.
+  Los comandos de escritura Git se le entregan al usuario para que los ejecute él.
+- **Base de datos solo lectura.** Prohibido ejecutar SQL/migraciones/RPC contra Supabase,
+  o modificar el esquema o datos, sin permiso explícito. Las migraciones viven en
+  `supabase/migrations/` y se aplican con el flujo Supabase CLI (`supabase login`,
+  `supabase link --project-ref <ref>`, `npm run db:push`). Antes de un `db:push` hay que
+  pedir permiso y verificar `npm run db:status`; nunca improvisar SQL contra la BD.
+- **Variables de entorno / secretos:** no crear, editar ni exponer `.env*` sin permiso.
+- **Idioma del código:** todos los cambios nuevos y comentarios van en **inglés**, y los
+  comentarios no deben ser redundantes ni obvios. Los commits también se escriben en inglés.
+
+---
+
 ## Pendientes para el despliegue (Fase 8)
 
 - **Recuperación de contraseña APAGADA por decisión del taller** (2 usuarios, recuperación manual vía Supabase): flag `NEXT_PUBLIC_ENABLE_PASSWORD_RECOVERY=false` (ver `lib/auth/recuperacion.ts`). El link no se muestra en login y `/recuperar` redirige a `/login`. Para encender: SMTP propio + template con `{{ .Token }}` (el SMTP gratuito de Supabase no permite editar plantillas, su default es solo-link).

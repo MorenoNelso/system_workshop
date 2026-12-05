@@ -27,7 +27,7 @@ export async function createCategoria(raw: unknown): Promise<ActionResult> {
 
   const supabase = await db();
 
-  // Idempotente: si ya existe una categoría con ese nombre, retornarla
+  // Idempotent: if a category with that name already exists, return it
   const { data: existing } = await supabase
     .from("categorias_repuesto")
     .select("id")

@@ -1,7 +1,7 @@
 /**
- * Sistema de cola de acciones offline.
- * Cuando el usuario está sin internet, las acciones se guardan en IndexedDB.
- * Cuando vuelve la conexión, se reenvían al servidor automáticamente.
+ * Offline action queue system.
+ * When the user is without internet, actions are saved in IndexedDB.
+ * When the connection returns, they are resent to the server automatically.
  */
 "use client";
 
@@ -24,8 +24,8 @@ const actionHandlers: Record<string, ActionHandler> = {};
 let syncing = false;
 
 /**
- * Registra un handler para un tipo de acción.
- * El handler es la función server action del cliente.
+ * Registers a handler for an action type.
+ * The handler is the client-side server action function.
  */
 export function registerActionHandler(
   action: string,
@@ -35,8 +35,8 @@ export function registerActionHandler(
 }
 
 /**
- * Intenta ejecutar una acción. Si falla por conexión, la encola.
- * Retorna { offline: true } si quedó en la cola.
+ * Tries to execute an action. If it fails due to connection, it queues it.
+ * Returns { offline: true } if it was left in the queue.
  */
 export async function executeOrEnqueue(
   action: string,
@@ -69,8 +69,8 @@ export async function executeOrEnqueue(
 }
 
 /**
- * Sincroniza todas las acciones pendientes.
- * Retorna { synced: number, failed: number }.
+ * Syncs all pending actions.
+ * Returns { synced: number, failed: number }.
  */
 export async function syncPendingActions(): Promise<{
   synced: number;
@@ -95,8 +95,8 @@ export async function syncPendingActions(): Promise<{
         continue;
       }
 
-      // Marcar como "processing" ANTES de ejecutar para evitar
-      // que otra instancia de sync la procese duplicadamente
+      // Mark as "processing" BEFORE executing to prevent
+      // another sync instance from processing it twice
       await markProcessing(action.id!);
 
       try {
@@ -117,7 +117,7 @@ export async function syncPendingActions(): Promise<{
       }
     }
 
-    // Limpiar acciones viejas (synced + failed con >3 reintentos)
+    // Clean up old actions (synced + failed with >3 retries)
     await cleanupSyncedActions();
 
     return { synced, failed, errors };
@@ -127,12 +127,12 @@ export async function syncPendingActions(): Promise<{
 }
 
 /**
- * Retorna el conteo de acciones pendientes.
+ * Returns the count of pending actions.
  */
 export { getPendingCount };
 
 /**
- * Retorna todas las acciones pendientes y fallidas (para UI).
+ * Returns all pending and failed actions (for UI).
  */
 export { getPendingAndFailedActions };
 export type { OfflineAction };

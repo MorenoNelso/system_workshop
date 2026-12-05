@@ -6,12 +6,12 @@ import { cookies } from "next/headers";
 import type { Database } from "@/types/database.types";
 
 /**
- * Cliente Supabase para uso en Server Components, Server Actions y Route Handlers.
+ * Supabase client for use in Server Components, Server Actions, and Route Handlers.
  *
- * Gestiona automáticamente las cookies httpOnly de sesión mediante `@supabase/ssr`.
- * En Next.js 16 `cookies()` es asíncrono, por eso este helper también lo es.
+ * Automatically manages the httpOnly session cookies via `@supabase/ssr`.
+ * In Next.js 16 `cookies()` is async, which is why this helper is too.
  *
- * IMPORTANTE: nunca importar este archivo desde componentes cliente.
+ * IMPORTANT: never import this file from client components.
  */
 export async function createClient() {
   const cookieStore = await cookies();
@@ -30,8 +30,8 @@ export async function createClient() {
               cookieStore.set(name, value, options);
             });
           } catch {
-            // El método `setAll` fue llamado desde un Server Component. Puede
-            // ignorarse si hay un proxy (`proxy.ts`) refrescando la sesión.
+            // The `setAll` method was called from a Server Component. It can be
+            // ignored if there is a proxy (`proxy.ts`) refreshing the session.
           }
         },
       },

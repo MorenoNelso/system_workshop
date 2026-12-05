@@ -23,7 +23,7 @@ export type LoginState = {
     password?: string[];
   };
   message?: string;
-  /** true si el usuario debe completar el paso 2FA (TOTP). */
+  /** true if the user must complete the 2FA (TOTP) step. */
   mfa?: boolean;
 } | undefined;
 
@@ -36,7 +36,7 @@ const loginSchema = z.object({
   password: z.string().min(1, { message: "Ingresa tu contraseña." }),
 });
 
-/** Ruta segura tras login: solo paths internos. */
+/** Safe route after login: internal paths only. */
 function safeRedirect(input: unknown): string {
   if (typeof input !== "string") return "/";
   if (!input.startsWith("/") || input.startsWith("//")) return "/";
@@ -67,11 +67,11 @@ export async function login(
     password: parsed.data.password,
   });
   if (error || !data.session) {
-    // Mensaje genérico: no confirmar si el email existe.
+    // Generic message: do not confirm whether the email exists.
     return { message: "Correo o contraseña incorrectos." };
   }
 
-  // Si el usuario tiene 2FA (TOTP verificado), exige el segundo paso.
+  // If the user has 2FA (verified TOTP), require the second step.
   const { data: aal } =
     await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.currentLevel === "aal1" && aal?.nextLevel === "aal2") {
@@ -82,7 +82,7 @@ export async function login(
   redirect(redirectTo);
 }
 
-/** Segundo paso de login: verifica el código TOTP del factor activo. */
+/** Second login step: verifies the TOTP code of the active factor. */
 export async function verificarMfa(
   _prevState: LoginState,
   formData: FormData,
@@ -130,7 +130,7 @@ export async function logout(): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Recuperación de contraseña por OTP (código de 6 dígitos)            */
+/* Password recovery via OTP (6-digit code)                           */
 /* ------------------------------------------------------------------ */
 
 export type RecuperarState = {
@@ -147,9 +147,9 @@ const emailSchema = z.object({
 });
 
 /**
- * Solicita el código OTP. Mensaje SIEMPRE genérico (no revela si el
- * correo existe). El template de email en Supabase debe mostrar el token
- * numérico (`{{ .Token }}`), no un link de auto-login.
+ * Requests the OTP code. The message is ALWAYS generic (does not reveal whether
+ * the email exists). The email template in Supabase must show the numeric
+ * token (`{{ .Token }}`), not an auto-login link.
  */
 export async function solicitarRecuperacion(
   _prevState: RecuperarState,
@@ -165,7 +165,7 @@ export async function solicitarRecuperacion(
   }
 
   const supabase = await createClient();
-  // `shouldCreateUser: false`: no registrar cuentas nuevas desde recuperación.
+  // `shouldCreateUser: false`: do not register new accounts from recovery.
   await supabase.auth.signInWithOtp({
     email: parsed.data.email,
     options: {
@@ -245,14 +245,14 @@ export async function verificarCodigoRecuperacion(
 }
 
 /* ------------------------------------------------------------------ */
-/* 2FA / TOTP (solo administrador)                                     */
+/* 2FA / TOTP (admin only)                                             */
 /* ------------------------------------------------------------------ */
 
 export type EnrollResult =
   | { ok: true; factorId: string; qrDataUrl: string; secret: string }
   | { ok: false; error: string };
 
-/** Inicia el alta de TOTP y devuelve el QR para escanear. */
+/** Starts TOTP enrollment and returns the QR code to scan. */
 export async function enrollTotp(): Promise<EnrollResult> {
   await requireRole("administrador");
   const supabase = await createClient();
@@ -274,7 +274,7 @@ export async function enrollTotp(): Promise<EnrollResult> {
 
 export type ConfirmEnrollResult = { ok: boolean; error?: string };
 
-/** Confirma el alta verificando un código de la app de autenticación. */
+/** Confirms enrollment by verifying a code from the authenticator app. */
 export async function confirmarEnroll(
   factorId: string,
   code: string,
@@ -301,7 +301,7 @@ export async function confirmarEnroll(
 
 export type TfaResult = { ok: boolean; error?: string };
 
-/** Desactiva el 2FA del administrador actual. */
+/** Disables 2FA for the current administrator. */
 export async function desactivarTotp(): Promise<TfaResult> {
   await requireRole("administrador");
   const supabase = await createClient();

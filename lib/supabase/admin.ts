@@ -5,11 +5,11 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 
 /**
- * Cliente Supabase con la `service_role` key (privilegios totales).
+ * Supabase client using the `service_role` key (full privileges).
  *
- * SOLO para usar en Server Actions / Route Handlers bajo `requireRole`.
- * NUNCA importar desde componentes cliente. Si esta key llega al navegador,
- * hay que rotarla de inmediato en el dashboard de Supabase.
+ * ONLY for use in Server Actions / Route Handlers under `requireRole`.
+ * NEVER import from client components. If this key reaches the browser,
+ * it must be rotated immediately in the Supabase dashboard.
  */
 export function createAdminClient() {
   return createSupabaseClient<Database>(

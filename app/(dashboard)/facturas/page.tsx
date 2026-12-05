@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Facturación — Pacho Motos" };
 export default async function FacturasPage() {
   await requireUser();
 
-  // Ejecutar queries en paralelo con fallback vacío si fallan (offline)
+  // Run queries in parallel with an empty fallback if they fail (offline)
   const [
     facturas,
     ordenesFacturables,
@@ -40,7 +40,7 @@ export default async function FacturasPage() {
   try {
     tasas = await getTasasVigentes(await createClient());
   } catch {
-    // Sin conexión: tasas vacías (offline)
+    // No connection: empty rates (offline)
   }
 
   const repuestosActivos = (repuestos as {

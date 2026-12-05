@@ -1,12 +1,12 @@
 /**
- * Rate limiter distribuido via Supabase (funciona en serverless).
+ * Distributed rate limiter via Supabase (works in serverless).
  *
- * Usa la tabla rate_limits (docs/tabla-rate-limits.sql) para persistir
- * contadores entre cold starts. La función RPC check_rate_limit()
- * maneja la lógica atómicamente en la BD.
+ * Uses the rate_limits table (docs/tabla-rate-limits.sql) to persist
+ * counters across cold starts. The RPC check_rate_limit() function
+ * handles the logic atomically in the DB.
  *
- * Fallback: si la BD no está disponible, permite la acción
- * (degrada a "sin rate limiting" en vez de bloquear usuarios legítimos).
+ * Fallback: if the DB is unavailable, allow the action
+ * (degrades to "no rate limiting" instead of blocking legitimate users).
  */
 
 import { createClient } from "@/lib/supabase/server";
@@ -24,54 +24,54 @@ async function checkLimit(
       p_window_ms: windowMs,
     });
 
-    if (error) return true; // fallback: permitir
+    if (error) return true; // fallback: allow
     return data === true;
   } catch {
-    return true; // fallback: permitir
+    return true; // fallback: allow
   }
 }
 
-/** Limpieza de registros expirados (llamar periódicamente). */
+/** Cleanup of expired records (call periodically). */
 export async function cleanupRateLimits(): Promise<void> {
   try {
     const supabase = await createClient();
     await supabase.rpc("cleanup_rate_limits");
   } catch {
-    // ignorar errores de limpieza
+    // ignore cleanup errors
   }
 }
 
-/** Limite estricto para intentos de login (5 por 15 min). */
+/** Strict limit for login attempts (5 per 15 min). */
 export function rateLimitLogin(email: string): Promise<boolean> {
   return checkLimit(`login:${email}`, 5, 15 * 60_000);
 }
 
-/** Limite para verificacion MFA (5 por 15 min). */
+/** Limit for MFA verification (5 per 15 min). */
 export function rateLimitMfa(userId: string): Promise<boolean> {
   return checkLimit(`mfa:${userId}`, 5, 15 * 60_000);
 }
 
-/** Limite para solicitud de recuperacion (3 por 15 min). */
+/** Limit for recovery requests (3 per 15 min). */
 export function rateLimitRecuperacion(email: string): Promise<boolean> {
   return checkLimit(`recuperar:${email}`, 3, 15 * 60_000);
 }
 
-/** Limite para creacion de facturas (10 por 15 min por usuario). */
+/** Limit for invoice creation (10 per 15 min per user). */
 export function rateLimitFactura(userId: string): Promise<boolean> {
   return checkLimit(`factura:${userId}`, 10, 15 * 60_000);
 }
 
-/** Limite para verificacion de codigo OTP (5 por 15 min por email). */
+/** Limit for OTP code verification (5 per 15 min per email). */
 export function rateLimitOtpVerify(email: string): Promise<boolean> {
   return checkLimit(`otp:${email}`, 5, 15 * 60_000);
 }
 
-/** Limite para registro de pagos (10 por 15 min por usuario). */
+/** Limit for payment registration (10 per 15 min per user). */
 export function rateLimitPago(userId: string): Promise<boolean> {
   return checkLimit(`pago:${userId}`, 10, 15 * 60_000);
 }
 
-/** Limite para acciones admin-only (20 por 15 min por usuario). */
+/** Limit for admin-only actions (20 per 15 min per user). */
 export function rateLimitAdmin(userId: string): Promise<boolean> {
   return checkLimit(`admin:${userId}`, 20, 15 * 60_000);
 }

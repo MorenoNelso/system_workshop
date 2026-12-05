@@ -51,8 +51,8 @@ export default async function DashboardPage() {
 
   const emptyResumen = { recibido: 0, en_proceso: 0, terminado: 0, entregado: 0 };
 
-  // safeQuery no distingue "vacío real" de "falló (offline)": para no mostrar
-  // mensajes falsos ("saludable", "no vinculado") se detecta el error aquí.
+  // safeQuery doesn't distinguish "really empty" from "failed (offline)": to avoid
+  // showing false messages ("healthy", "not linked"), the error is detected here.
   async function intentar<T>(p: Promise<T>, fallback: T): Promise<{ data: T; error: boolean }> {
     try {
       return { data: await p, error: false };
@@ -85,7 +85,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Encabezado */}
+      {/* Header */}
       <div className="flex items-end justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-zinc-900">
@@ -101,7 +101,7 @@ export default async function DashboardPage() {
         </Link>
       </div>
 
-      {/* Alertas de stock bajo */}
+      {/* Low stock alerts */}
       {alertasError ? (
         <section className="flex items-center gap-2 rounded-2xl border border-zinc-200 bg-zinc-100 p-4">
           <span className="text-sm font-medium text-zinc-600">
@@ -148,10 +148,10 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      {/* Gráfico + Pipeline (admin) | Pipeline solo (colaborador) */}
+      {/* Chart + Pipeline (admin) | Pipeline only (collaborator) */}
       {esAdmin && ventasSemanales ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Gráfico de ventas — col-span-8 */}
+          {/* Sales chart — col-span-8 */}
           <section className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-sm lg:col-span-8">
             <div className="p-5 sm:p-6">
               <div className="mb-4 flex items-end justify-between">
@@ -182,7 +182,7 @@ export default async function DashboardPage() {
             </div>
           </section>
 
-          {/* Pipeline de órdenes — col-span-4 */}
+          {/* Order pipeline — col-span-4 */}
           <section className="flex flex-col gap-3 lg:col-span-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-zinc-900">
@@ -239,10 +239,10 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      {/* Reportes financieros (admin) o mi producción (colaborador) */}
+      {/* Financial reports (admin) or my production (collaborator) */}
       {esAdmin ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Ingresos por mecánico */}
+          {/* Income by mechanic */}
           <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
             <div className="p-5">
               <h2 className="text-sm font-semibold text-zinc-900">
@@ -291,7 +291,7 @@ export default async function DashboardPage() {
             </div>
           </section>
 
-          {/* Ventas por rango de fechas */}
+          {/* Sales by date range */}
           <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
             <div className="p-5">
               <h2 className="text-sm font-semibold text-zinc-900">
@@ -308,7 +308,7 @@ export default async function DashboardPage() {
             </div>
           </section>
 
-          {/* Ganancias */}
+          {/* Profits */}
           <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
             <div className="p-5">
               <h2 className="text-sm font-semibold text-zinc-900">
@@ -324,7 +324,7 @@ export default async function DashboardPage() {
           </section>
         </div>
       ) : (
-        /* Mi producción (colaborador) */
+        /* My production (collaborator) */
         <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
           <div className="p-5">
             <h2 className="text-sm font-semibold text-zinc-900">

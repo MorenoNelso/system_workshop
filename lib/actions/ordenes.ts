@@ -16,11 +16,41 @@ import {
   type ActionResult,
 } from "@/lib/actions/_crud-helpers";
 import { calcularComision } from "@/lib/comisiones";
+import { ordenYaTieneFactura } from "@/lib/facturas-utils";
 
 const PATH = "/ordenes";
 
+type SupabaseClient = Awaited<ReturnType<typeof db>>;
+
+/**
+ * Details can only change while the order is open: neither delivered nor
+ * linked to an active invoice. Returns an error result when blocked.
+ */
+async function assertOrderEditable(
+  supabase: SupabaseClient,
+  ordenId: string,
+): Promise<ActionResult | null> {
+  const { data: orden, error } = await supabase
+    .from("ordenes_servicio")
+    .select("id, estado, factura:facturas(id, estado_pago)")
+    .eq("id", ordenId)
+    .single();
+
+  if (error || !orden) return { ok: false, error: "La orden no existe." };
+  if (orden.estado === "entregado") {
+    return { ok: false, error: "No se puede modificar una orden entregada." };
+  }
+  if (ordenYaTieneFactura((orden as { factura?: unknown }).factura)) {
+    return {
+      ok: false,
+      error: "No se puede modificar una orden que ya tiene una factura activa.",
+    };
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------------ */
-/* Formas de los datos que consumen los componentes                    */
+/* Data shapes consumed by the components                              */
 /* ------------------------------------------------------------------ */
 
 export type EstadoOrden = "recibido" | "en_proceso" | "terminado" | "entregado";
@@ -103,9 +133,9 @@ export async function getOrdenById(id: string): Promise<OrdenDetalle | null> {
 
   if (ordenErr || !orden) return null;
 
-  // Lectura plana + resolución por lotes (NO joins embebidos): los joins
-  // fallan en silencio (data null) si falta un FK o el RLS de la tabla
-  // referenciada bloquea, dejando tablas vacías aunque haya filas.
+  // Flat read + batch resolution (NO embedded joins): joins
+  // fail silently (data null) if an FK is missing or the RLS of the
+  // referenced table blocks, leaving empty tables even when rows exist.
   const [{ data: repRows, error: repErr }, { data: moRows, error: moErr }] = await Promise.all([
     supabase
       .from("orden_detalle_repuestos")
@@ -162,7 +192,7 @@ export async function getOrdenById(id: string): Promise<OrdenDetalle | null> {
     moneda: monMap[r.moneda_id] ? { simbolo: monMap[r.moneda_id] } : null,
   }));
 
-  // Resolver nombres de ayudantes (no se puede hacer JOIN a la misma tabla dos veces)
+  // Resolve assistant names (cannot JOIN the same table twice)
   const manoObra: ManoObraDetalleOrden[] = moR.map((m) => ({
     id: m.id,
     descripcion: m.descripcion,
@@ -263,7 +293,7 @@ export async function deleteOrden(id: string): Promise<ActionResult> {
 }
 
 /* ========================================================================== */
-/* DETALLE DE REPUESTOS (Snapshot de precio y descuento automático de stock)   */
+/* REPLACEMENT PARTS DETAIL (Price snapshot and automatic stock deduction)    */
 /* ========================================================================== */
 
 export async function agregarRepuestoAOrden(raw: unknown): Promise<ActionResult> {
@@ -274,8 +304,8 @@ export async function agregarRepuestoAOrden(raw: unknown): Promise<ActionResult>
   const { orden_id, repuesto_id, cantidad } = parsed.data;
   const supabase = await db();
 
-  // 0. Idempotencia: si la fila ya existe (reintento con la misma clave del
-  //    cliente), no duplicar. Cubre doble-tap, Enter y replays offline.
+  // 0. Idempotency: if the row already exists (retry with the same client
+  //    key), do not duplicate. Covers double-tap, Enter and offline replays.
   const filaId = parsed.data.id ?? null;
   if (filaId) {
     const { data: existente } = await supabase
@@ -286,7 +316,10 @@ export async function agregarRepuestoAOrden(raw: unknown): Promise<ActionResult>
     if (existente) return { ok: true, data: existente };
   }
 
-  // 1. Obtener datos actuales del repuesto para validar stock y tomar snapshot
+  const blocked = await assertOrderEditable(supabase, orden_id);
+  if (blocked) return blocked;
+
+  // 1. Get the part's current data to validate stock and take a snapshot
   const { data: repuesto, error: repError } = await supabase
     .from("repuestos")
     .select("id, nombre, stock_actual, precio_venta, precio_costo, moneda_id, activo")
@@ -308,7 +341,7 @@ export async function agregarRepuestoAOrden(raw: unknown): Promise<ActionResult>
     };
   }
 
-  // 2. Insertar detalle con snapshot de precio_venta, costo y moneda_id
+  // 2. Insert detail with a snapshot of precio_venta, cost and moneda_id
   const { data: detalle, error: insError } = await supabase
     .from("orden_detalle_repuestos")
     .insert({
@@ -324,15 +357,15 @@ export async function agregarRepuestoAOrden(raw: unknown): Promise<ActionResult>
     .single();
 
   if (insError) {
-    // 23505 = la fila ya existe (carrera entre dos envíos con la misma clave):
-    // tratar como éxito idempotente en vez de duplicar.
+    // 23505 = the row already exists (race between two submits with the same key):
+    // treat as idempotent success instead of duplicating.
     if ((insError as { code?: string }).code === "23505" && filaId) {
       return { ok: true };
     }
     return { ok: false, error: friendlyDbError("agregar el repuesto a la orden") };
   }
 
-  // 3. Registrar movimiento de salida en inventario (el trigger de la DB descuenta el stock)
+  // 3. Record an outbound inventory movement (the DB trigger deducts stock)
   await supabase.from("movimientos_inventario").insert({
     repuesto_id,
     tipo: "salida",
@@ -355,21 +388,10 @@ export async function eliminarRepuestoDeOrden(
   const user = await requireUser();
   const supabase = await db();
 
-  // Verificar que la orden esté en estado que permita modificaciones
-  const { data: orden, error: ordErr } = await supabase
-    .from("ordenes_servicio")
-    .select("id, estado")
-    .eq("id", ordenId)
-    .single();
+  const blocked = await assertOrderEditable(supabase, ordenId);
+  if (blocked) return blocked;
 
-  if (ordErr || !orden) {
-    return { ok: false, error: "La orden no existe." };
-  }
-  if (orden.estado === "terminado" || orden.estado === "entregado") {
-    return { ok: false, error: "No se pueden modificar órdenes terminadas o entregadas." };
-  }
-
-  // 1. Consultar el detalle para saber qué repuesto y cantidad devolver
+  // 1. Query the detail to know which part and quantity to return
   const { data: detalle, error: getErr } = await supabase
     .from("orden_detalle_repuestos")
     .select("repuesto_id, cantidad")
@@ -380,7 +402,7 @@ export async function eliminarRepuestoDeOrden(
     return { ok: false, error: "No se encontró el registro del repuesto en la orden." };
   }
 
-  // 2. Eliminar el registro del detalle
+  // 2. Delete the detail row
   const { error: delErr } = await supabase
     .from("orden_detalle_repuestos")
     .delete()
@@ -390,7 +412,7 @@ export async function eliminarRepuestoDeOrden(
     return { ok: false, error: friendlyDbError("eliminar el repuesto de la orden") };
   }
 
-  // 3. Registrar movimiento de entrada de reposición (el trigger suma de vuelta al stock)
+  // 3. Record an inbound restock movement (the trigger adds it back to stock)
   await supabase.from("movimientos_inventario").insert({
     repuesto_id: detalle.repuesto_id,
     tipo: "entrada",
@@ -407,7 +429,7 @@ export async function eliminarRepuestoDeOrden(
 }
 
 /* ========================================================================== */
-/* DETALLE DE MANO DE OBRA (Snapshot de comisión y cálculo automático)         */
+/* LABOR DETAIL (Commission snapshot and automatic calculation)               */
 /* ========================================================================== */
 
 export async function agregarManoObraAOrden(raw: unknown): Promise<ActionResult> {
@@ -417,8 +439,8 @@ export async function agregarManoObraAOrden(raw: unknown): Promise<ActionResult>
   const { orden_id, empleado_id, descripcion, monto, moneda_id } = parsed.data;
   const supabase = await db();
 
-  // 0. Idempotencia: si la fila ya existe (reintento con la misma clave del
-  //    cliente), no duplicar. Cubre doble-tap, Enter y replays offline.
+  // 0. Idempotency: if the row already exists (retry with the same client
+  //    key), do not duplicate. Covers double-tap, Enter and offline replays.
   const filaId = parsed.data.id ?? null;
   if (filaId) {
     const { data: existente } = await supabase
@@ -429,18 +451,10 @@ export async function agregarManoObraAOrden(raw: unknown): Promise<ActionResult>
     if (existente) return { ok: true, data: existente };
   }
 
-  // Validar que la orden esté en estado modificable
-  const { data: orden } = await supabase
-    .from("ordenes_servicio")
-    .select("estado")
-    .eq("id", orden_id)
-    .single();
-  if (!orden) return { ok: false, error: "La orden no existe." };
-  if (orden.estado === "entregado") {
-    return { ok: false, error: "No se puede agregar mano de obra a una orden entregada." };
-  }
+  const blocked = await assertOrderEditable(supabase, orden_id);
+  if (blocked) return blocked;
 
-  // 1. Obtener comisión configurada en el empleado si no vino explícita
+  // 1. Get the commission configured on the employee if not provided explicitly
   let porcentajeComision = parsed.data.porcentaje_comision_aplicado ?? null;
   if (porcentajeComision === null || porcentajeComision === undefined) {
     const { data: empleado } = await supabase
@@ -451,16 +465,16 @@ export async function agregarManoObraAOrden(raw: unknown): Promise<ActionResult>
     porcentajeComision = empleado?.porcentaje_comision ?? null;
   }
 
-  // 2. Calcular la comisión (fuente única: lib/comisiones.ts).
-  //    Monto fijo acordado gana sobre el porcentaje.
+  // 2. Calculate the commission (single source: lib/comisiones.ts).
+  //    Agreed fixed amount wins over the percentage.
   const montoAPagar = parsed.data.monto_a_pagar ?? null;
   const comisionCalculada = calcularComision(monto, porcentajeComision, montoAPagar);
 
-  // 3. Datos del ayudante (opcional)
+  // 3. Assistant data (optional)
   const ayudanteId = parsed.data.ayudante_id ?? null;
   const ayudanteMonto = parsed.data.ayudante_monto ?? null;
 
-  // 4. Insertar detalle de mano de obra
+  // 4. Insert the labor detail
   const { data: detalle, error } = await supabase
     .from("orden_detalle_mano_obra")
     .insert({
@@ -479,8 +493,8 @@ export async function agregarManoObraAOrden(raw: unknown): Promise<ActionResult>
     .single();
 
   if (error) {
-    // 23505 = la fila ya existe (carrera entre dos envíos con la misma clave):
-    // tratar como éxito idempotente en vez de duplicar.
+    // 23505 = the row already exists (race between two submits with the same key):
+    // treat as idempotent success instead of duplicating.
     if ((error as { code?: string }).code === "23505" && filaId) {
       return { ok: true };
     }
@@ -497,6 +511,10 @@ export async function eliminarManoObraDeOrden(
 ): Promise<ActionResult> {
   await requireEliminar("ordenes");
   const supabase = await db();
+
+  const blocked = await assertOrderEditable(supabase, ordenId);
+  if (blocked) return blocked;
+
   const { error } = await supabase
     .from("orden_detalle_mano_obra")
     .delete()

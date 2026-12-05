@@ -1,13 +1,13 @@
 /**
- * Cálculo de comisiones — lógica pura (sin Supabase), única fuente de verdad.
- * Usado por `agregarManoObraAOrden`, `createFacturaDirecta` y cubierto por tests.
+ * Commission calculation — pure logic (no Supabase), single source of truth.
+ * Used by `agregarManoObraAOrden`, `createFacturaDirecta` and covered by tests.
  *
- * Prioridad (igual en ambos flujos):
- *  1. `montoAPagar` (monto fijo acordado) → se usa tal cual.
+ * Priority (same in both flows):
+ *  1. `montoAPagar` (agreed fixed amount) → used as-is.
  *  2. `porcentaje` → `round(monto * % / 100, 2)`.
- *  3. Ninguno → `null` (sin comisión calculable, NO cero).
+ *  3. Neither → `null` (no calculable commission, NOT zero).
  *
- * Nota: `0` es un valor válido (comisión $0 explícita), distinto de `null`.
+ * Note: `0` is a valid value (explicit $0 commission), distinct from `null`.
  */
 export function calcularComision(
   monto: number,
@@ -24,8 +24,8 @@ export function calcularComision(
 }
 
 /**
- * Reparto de una línea de mano de obra: lo que paga el cliente menos lo que
- * se llevan mecánico y ayudante queda en el taller. Todo en la misma moneda.
+ * Splits a labor line: what the client pays minus what the mechanic and
+ * assistant take stays in the workshop. Everything in the same currency.
  */
 export function repartirManoObra(
   monto: number,

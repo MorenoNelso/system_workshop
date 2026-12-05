@@ -1,13 +1,13 @@
 /**
- * Interruptor del flujo de recuperación de contraseña por OTP.
+ * Toggle for the OTP-based password recovery flow.
  *
- * Apagado por defecto: el taller opera con 2 usuarios locales y la
- * recuperación se hace manual (el admin restablece desde Supabase).
- * El flujo por código de 6 dígitos exige SMTP propio con template
- * `{{ .Token }}` (el SMTP gratuito de Supabase no lo permite editar).
+ * Off by default: the workshop runs with 2 local users and recovery is
+ * done manually (the admin resets from Supabase). The 6-digit code flow
+ * requires a custom SMTP with the `{{ .Token }}` template (Supabase's
+ * free SMTP does not allow editing it).
  *
- * Para reactivar: `NEXT_PUBLIC_ENABLE_PASSWORD_RECOVERY=true` en el
- * entorno + SMTP configurado. Sin tocar código.
+ * To re-enable: `NEXT_PUBLIC_ENABLE_PASSWORD_RECOVERY=true` in the
+ * environment + SMTP configured. No code changes needed.
  */
 export const RECUPERACION_HABILITADA =
   process.env.NEXT_PUBLIC_ENABLE_PASSWORD_RECOVERY === "true";

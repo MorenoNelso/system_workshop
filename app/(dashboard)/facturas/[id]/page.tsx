@@ -44,10 +44,9 @@ export default async function FacturaDetallePage(props: {
   try {
     config = await getConfiguracion();
   } catch {
-    // Offline
   }
 
-  // Equivalencias del total en otras monedas (solo visual, tasa vigente).
+  // Total equivalences in other currencies (display only, current rate).
   const equivalencias = monedas
     .filter((m) => m.id !== factura.moneda_id)
     .map((m) => ({

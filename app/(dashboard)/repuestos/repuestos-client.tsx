@@ -26,9 +26,9 @@ export function RepuestosClient({
   monedas,
   userRole,
 }: Props) {
-  // Inventario de solo lectura para colaborador: el servidor (actions + RLS)
-  // bloquea crear/editar/eliminar y registrar movimientos; se ocultan los
-  // botones para no mostrar acciones que siempre fallarían.
+  // Read-only inventory for collaborators: the server (actions + RLS)
+  // blocks create/edit/delete and movement registration; the buttons are hidden
+  // so actions that would always fail are not shown.
   const isAdmin = userRole === "administrador";
   const perms = crudRoleOverrides(userRole, {
     allowCreateForColaborador: false,
@@ -170,7 +170,7 @@ export function RepuestosClient({
     [categorias, proveedores, monedas, perms, isAdmin],
   );
 
-  // Guard contra doble envío: una entrada duplicada infla el stock real.
+  // Guard against double submission: a duplicate entry inflates the real stock.
   const enviandoRef = useRef(false);
 
   async function guardarEntrada(e: React.FormEvent) {
@@ -208,7 +208,7 @@ export function RepuestosClient({
     <div className="flex flex-col gap-4">
       <CrudClient key={version} config={config} rows={initialRows} />
 
-      {/* Modal de entrada de stock */}
+      {/* Stock entry modal */}
       {entradaRepuesto ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 p-4"

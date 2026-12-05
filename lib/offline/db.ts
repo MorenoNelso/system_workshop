@@ -1,7 +1,7 @@
 /**
- * Cliente IndexedDB para la cola de acciones offline.
- * Almacena server actions que fallaron por falta de internet
- * para reintentarlas cuando vuelva la conexión.
+ * IndexedDB client for the offline action queue.
+ * Stores server actions that failed due to lack of internet
+ * so they can be retried when the connection returns.
  */
 
 const DB_NAME = "pacho-motos-offline";
@@ -40,8 +40,8 @@ function openDB(): Promise<IDBDatabase> {
 }
 
 /**
- * Agrega una acción a la cola offline.
- * Retorna el ID generado.
+ * Adds an action to the offline queue.
+ * Returns the generated ID.
  */
 export async function enqueueAction(
   action: string,
@@ -71,7 +71,7 @@ export async function enqueueAction(
 }
 
 /**
- * Obtiene todas las acciones pendientes (NO processing — para evitar duplicados).
+ * Gets all pending actions (NOT processing — to avoid duplicates).
  */
 export async function getPendingActions(): Promise<OfflineAction[]> {
   const db = await openDB();
@@ -95,8 +95,8 @@ export async function getPendingActions(): Promise<OfflineAction[]> {
 }
 
 /**
- * Marca una acción como "processing" (siendo procesada).
- * Esto evita que otra instancia de sync la procese duplicadamente.
+ * Marks an action as "processing" (being processed).
+ * This prevents another sync instance from processing it twice.
  */
 export async function markProcessing(id: number): Promise<void> {
   const db = await openDB();
@@ -121,7 +121,7 @@ export async function markProcessing(id: number): Promise<void> {
 }
 
 /**
- * Marca una acción como sincronizada.
+ * Marks an action as synced.
  */
 export async function markSynced(id: number): Promise<void> {
   const db = await openDB();
@@ -146,7 +146,7 @@ export async function markSynced(id: number): Promise<void> {
 }
 
 /**
- * Marca una acción como fallida con un error.
+ * Marks an action as failed with an error.
  */
 export async function markFailed(id: number, error: string): Promise<void> {
   const db = await openDB();
@@ -173,7 +173,7 @@ export async function markFailed(id: number, error: string): Promise<void> {
 }
 
 /**
- * Elimina de la cola una acción sincronizada o fallida (limpieza).
+ * Removes a synced or failed action from the queue (cleanup).
  */
 export async function removeAction(id: number): Promise<void> {
   const db = await openDB();
@@ -193,9 +193,9 @@ export async function removeAction(id: number): Promise<void> {
 }
 
 /**
- * Elimina acciones sincronizadas y resetea las "processing" atascadas.
- * Si una acción lleva más de 30 segundos en "processing", se asume
- * que el sync fue interrumpido (reload) y se vuelve a "pending".
+ * Removes synced actions and resets stuck "processing" ones.
+ * If an action has been in "processing" for more than 30 seconds, it is
+ * assumed the sync was interrupted (reload) and it is set back to "pending".
  */
 export async function cleanupSyncedActions(): Promise<number> {
   const db = await openDB();
@@ -205,7 +205,7 @@ export async function cleanupSyncedActions(): Promise<number> {
     const index = store.index("status");
     let affected = 0;
     const now = Date.now();
-    const STUCK_THRESHOLD_MS = 30_000; // 30 segundos
+    const STUCK_THRESHOLD_MS = 30_000; // 30 seconds
 
     const request = index.openCursor();
     request.onsuccess = () => {
@@ -226,7 +226,7 @@ export async function cleanupSyncedActions(): Promise<number> {
         val.status === "processing" &&
         now - val.timestamp > STUCK_THRESHOLD_MS
       ) {
-        // Sync interrumpido: resetear a pending para reintentar
+        // Interrupted sync: reset to pending to retry
         val.status = "pending";
         store.put(val);
         affected++;
@@ -241,9 +241,9 @@ export async function cleanupSyncedActions(): Promise<number> {
 }
 
 /**
- * Retorna el conteo de acciones pendientes o en proceso.
- * Incluye "pending" y "processing" para que la UI no desaparezca
- * mientras el sync está corriendo.
+ * Returns the count of pending or in-progress actions.
+ * Includes "pending" and "processing" so the UI does not disappear
+ * while sync is running.
  */
 export async function getPendingCount(): Promise<number> {
   const db = await openDB();
@@ -253,7 +253,7 @@ export async function getPendingCount(): Promise<number> {
     const index = store.index("status");
 
     let count = 0;
-    let pending = 2; // dos count requests
+    let pending = 2; // two count requests
 
     function done() {
       pending--;
@@ -274,7 +274,7 @@ export async function getPendingCount(): Promise<number> {
 }
 
 /**
- * Obtiene todas las acciones pendientes, processing Y fallidas (para UI).
+ * Gets all pending, processing, and failed actions (for UI).
  */
 export async function getPendingAndFailedActions(): Promise<OfflineAction[]> {
   const db = await openDB();

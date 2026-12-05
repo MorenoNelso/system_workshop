@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-
 import { requireRole } from "@/lib/auth/session";
 import { listLogs } from "@/lib/actions/auditoria";
 import { createClient } from "@/lib/supabase/server";

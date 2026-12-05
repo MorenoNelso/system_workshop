@@ -7,8 +7,6 @@ import { LoginForm } from "./login-form";
 export const metadata: Metadata = {
   title: "Iniciar sesión — Pacho Motos",
 };
-
-// Cache Components: lee el estado de sesión (cookies) en el servidor.
 export const instant = false;
 
 export default async function LoginPage(props: PageProps<"/login">) {
@@ -18,8 +16,6 @@ export default async function LoginPage(props: PageProps<"/login">) {
     typeof redirectParam === "string" && redirectParam.startsWith("/")
       ? redirectParam
       : "/";
-
-  // Si llegó con sesión débil (2FA pendiente), el proxy lo redirige aquí.
   const authState = await getAuthState();
   const config = await getConfiguracion();
 

@@ -64,7 +64,7 @@ export function OfflineQueue() {
       const c = await getPendingCount();
       if (!mounted) return;
       setCount(c);
-      // Siempre cargar la lista de acciones (no solo cuando expanded)
+      // Always load the action list (not only when expanded)
       const list = await getPendingAndFailedActions();
       if (mounted) setActions(list);
     }
@@ -74,8 +74,8 @@ export function OfflineQueue() {
     
     function handleOnline() {
       load();
-      // Solo actualizar el conteo al reconectar — el sync es MANUAL
-      // para que el usuario revise qué va a enviar antes de sincronizar
+      // Only update the count on reconnect — sync is MANUAL
+      // so the user can review what will be sent before syncing
     }
     window.addEventListener("online", handleOnline);
 
@@ -110,9 +110,9 @@ export function OfflineQueue() {
     }
     setTimeout(() => setLastResult(null), 5000);
 
-    // Si se sincronizaron acciones, recargar la página para que los
-    // Server Components reflejen los datos reales de la DB
-    // (reemplaza filas provisorias con datos reales).
+    // If actions were synced, reload the page so the
+    // Server Components reflect the real data from the DB
+    // (replaces provisional rows with real data).
     if (result.synced > 0) {
       window.location.reload();
     }
@@ -163,7 +163,7 @@ export function OfflineQueue() {
           </svg>
         </button>
 
-        {/* Lista expandida */}
+        {/* Expanded list */}
         {expanded && (
           <div className="border-t border-zinc-100 px-4 pb-3">
             <div className="mt-2 max-h-48 space-y-2 overflow-y-auto">
@@ -193,7 +193,7 @@ export function OfflineQueue() {
               ))}
             </div>
 
-            {/* Botón sincronizar */}
+            {/* Sync button */}
             <button
               onClick={handleSync}
               disabled={syncing || !isOnline}

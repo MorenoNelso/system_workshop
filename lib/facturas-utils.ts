@@ -1,16 +1,16 @@
 /**
- * Lógica pura de facturación (testeable sin Supabase).
+ * Pure invoicing logic (testable without Supabase).
  */
 
 /**
- * Indica si una orden ya tiene una factura ACTIVA asociada.
+ * Indicates whether an order already has an ACTIVE invoice associated.
  *
- * Las facturas `anulada` no cuentan: anular libera la orden para
- * refacturar (índice parcial `idx_facturas_orden_activa`). Un objeto sin
- * `estado_pago` se asume activo (compatibilidad con llamados viejos).
+ * `anulada` invoices do not count: voiding frees the order to be
+ * re-invoiced (partial index `idx_facturas_orden_activa`). An object without
+ * `estado_pago` is assumed active (compatibility with old calls).
  *
- * Supabase devuelve una relación 1:1 como array `[]` cuando no hay fila,
- * o `null` si no se pidió la relación. Esta función normaliza ambos casos.
+ * Supabase returns a 1:1 relation as an `[]` array when there is no row,
+ * or `null` if the relation was not requested. This function normalizes both.
  */
 export function ordenYaTieneFactura(factura: unknown): boolean {
   if (factura === null || factura === undefined) return false;
@@ -19,13 +19,13 @@ export function ordenYaTieneFactura(factura: unknown): boolean {
   return filas.some((f) => {
     if (f === null || f === undefined || typeof f !== "object") return true;
     const estado = (f as { estado_pago?: unknown }).estado_pago;
-    // Sin estado conocido se asume activa (no bloquear por defecto).
+    // Without a known status it is assumed active (do not block by default).
     return estado === undefined || estado !== "anulada";
   });
 }
 
 /**
- * Estados de orden que permiten facturar (terminada o entregada).
+ * Order statuses that can be invoiced (finished or delivered).
  */
 export const ESTADOS_FACTURABLES = ["terminado", "entregado"] as const;
 
@@ -34,8 +34,8 @@ export function ordenEsFacturable(estado: string): boolean {
 }
 
 /**
- * Determina si un error de insert es una violación de unicidad (23505),
- * es decir, que la orden ya fue facturada por otra petición concurrente.
+ * Determines whether an insert error is a uniqueness violation (23505),
+ * meaning the order was already invoiced by another concurrent request.
  */
 export function esErrorFacturaDuplicada(error: {
   code?: string;
@@ -57,14 +57,14 @@ export interface LineaGananciaManoObra {
   comision: number | null;
 }
 
-/** Tolerancia de centavos al comparar montos convertidos. */
+/** Cent tolerance when comparing converted amounts. */
 export const EPS_COBRO = 0.01;
 
 /**
- * Aplica un abono al saldo de una factura (todo en la misma moneda).
- * - Si cubre el saldo (con tolerancia) → `pagada`, resto 0.
- * - Si no → `cuotas`, con el saldo restante.
- * Fuente única usada por `registrarPago` y cubierta por tests.
+ * Applies an installment to an invoice balance (all in the same currency).
+ * - If it covers the balance (with tolerance) → `pagada`, remainder 0.
+ * - Otherwise → `cuotas`, with the remaining balance.
+ * Single source used by `registrarPago` and covered by tests.
  */
 export function aplicarAbono(
   total: number,
@@ -80,10 +80,10 @@ export function aplicarAbono(
 }
 
 /**
- * Calcula la ganancia de una venta:
- * ingreso = venta de repuestos + mano de obra
- * egreso  = costo de repuestos vendidos
- * ganancia del taller = ingreso − egreso − comisión del mecánico.
+ * Calculates the profit of a sale:
+ * income  = sale of parts + labor
+ * expense = cost of parts sold
+ * workshop profit = income − expense − mechanic commission.
  */
 export function calcularGanancia(
   repuestos: LineaGananciaRepuesto[],

@@ -35,7 +35,7 @@ export async function createRepuesto(raw: unknown): Promise<ActionResult> {
     const user = await requireUser();
     const supabase = await db();
 
-    // Autogenerar SKU si no viene: REP-XXXX secuencial.
+    // Auto-generate SKU if missing: sequential REP-XXXX.
     if (!parsed.data.sku) {
       const { data: maxRow } = await supabase
         .from("repuestos")
@@ -51,8 +51,8 @@ export async function createRepuesto(raw: unknown): Promise<ActionResult> {
       parsed.data.sku = `REP-${String(num).padStart(4, "0")}`;
     }
 
-    // Si viene con stock inicial > 0, se registra una ENTRADA para que el
-    // Kardex quede completo. El trigger `fn_actualizar_stock` suma el stock.
+    // If it comes with initial stock > 0, an INBOUND movement is recorded so the
+    // Kardex stays complete. The `fn_actualizar_stock` trigger adds the stock.
     const stockInicial = parsed.data.stock_actual ?? 0;
     const resto = { ...parsed.data };
     delete (resto as { stock_actual?: number }).stock_actual;
@@ -77,8 +77,8 @@ export async function createRepuesto(raw: unknown): Promise<ActionResult> {
           usuario_id: user.id,
         });
       if (movErr) {
-        // El repuesto ya existe; eliminamos el movimiento fallido no deja stock
-        // inconsistente porque el trigger no corrió. Se revierte el repuesto.
+        // The part already exists; removing the failed movement leaves no inconsistent
+        // stock because the trigger did not run. The part is reverted.
         await supabase.from("repuestos").delete().eq("id", (data as { id: string }).id);
         return { ok: false, error: friendlyDbError("crear el repuesto") };
       }
@@ -98,7 +98,7 @@ export async function updateRepuesto(
   const user = await requireRole("administrador");
   const supabase = await db();
 
-  // Leer el stock actual para calcular el delta (si cambió).
+  // Read the current stock to compute the delta (if it changed).
   const { data: actual } = await supabase
     .from("repuestos")
     .select("stock_actual")
@@ -109,8 +109,8 @@ export async function updateRepuesto(
   const nuevoStock = parsed.data.stock_actual ?? 0;
   const delta = nuevoStock - stockActual;
 
-  // Si el stock cambió, NO se aplica en el update: se registra un AJUSTE y el
-  // trigger `fn_actualizar_stock` aplica el delta al stock existente.
+  // If stock changed, it is NOT applied in the update: an ADJUSTMENT is recorded
+  // and the `fn_actualizar_stock` trigger applies the delta to the existing stock.
   const resto = { ...parsed.data };
   delete (resto as { stock_actual?: number }).stock_actual;
 
@@ -135,7 +135,7 @@ export async function updateRepuesto(
         usuario_id: user.id,
       });
     if (movErr) {
-      // Revertir el stock al valor anterior para no dejar inconsistencia.
+      // Revert the stock to the previous value to avoid inconsistency.
       await supabase
         .from("repuestos")
         .update({ stock_actual: stockActual })

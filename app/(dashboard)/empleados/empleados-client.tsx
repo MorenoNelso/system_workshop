@@ -51,7 +51,6 @@ export function EmpleadosClient({ initialRows, resumen, userRole }: Props) {
           },
         },
         { name: "telefono", label: "Teléfono", type: "text" },
-        // --- Comisión: siempre visible, editable por trabajo ---
         {
           name: "porcentaje_comision",
           label: "% Comisión por Trabajo",
@@ -59,11 +58,52 @@ export function EmpleadosClient({ initialRows, resumen, userRole }: Props) {
           min: 0,
           step: 1,
           placeholder: "Ej: 30",
-          visible: () => true,
+          visible: () => userRole === "administrador",
           get: (row) => {
             const porc = (row.porcentaje_comision as number) ?? 30;
             return `${porc}%`;
           },
+        },
+        {
+          name: "documento",
+          label: "Documento",
+          type: "text",
+          visible: () => userRole === "administrador",
+          get: (row) => row.documento ?? "",
+        },
+        {
+          name: "tipo_vinculacion",
+          label: "Tipo de Vinculación",
+          type: "select",
+          visible: () => userRole === "administrador",
+          options: [
+            { value: "salario_fijo", label: "Salario Fijo" },
+            { value: "comision", label: "Comisión" },
+            { value: "mixto", label: "Mixto" },
+          ] as const,
+          get: (row) => (row.tipo_vinculacion as string) ?? "comision",
+        },
+        {
+          name: "salario_base",
+          label: "Salario Base",
+          type: "number",
+          visible: () => userRole === "administrador",
+          min: 0,
+          step: 100000,
+          placeholder: "Ej: 2000000",
+          get: (row) => (row.salario_base as number) ?? 0,
+        },
+        {
+          name: "moneda_salario_id",
+          label: "Moneda Salario",
+          type: "select",
+          visible: () => userRole === "administrador",
+          options: [
+            { value: "COP", label: "COP" },
+            { value: "USD", label: "USD" },
+            { value: "VES", label: "VES" },
+          ] as const,
+          get: (row) => (row.moneda_salario_id as string) ?? "COP",
         },
         {
           name: "_total_ganado",
@@ -71,9 +111,9 @@ export function EmpleadosClient({ initialRows, resumen, userRole }: Props) {
           type: "text",
           visible: false,
           get: (row) => {
+            // "—" instead of "$0.00": with no entry it's unknown whether it's a real zero
+            // (employee with no jobs) or unloaded data (collaborator).
             const r = resumenMap[row.id as string];
-            // "—" y no "$0.00": sin entrada no se sabe si es cero real
-            // (empleado sin trabajos) o dato no cargado (colaborador).
             if (!r) return "—";
             return `$${r.total_ganado.toFixed(2)}`;
           },
@@ -84,6 +124,10 @@ export function EmpleadosClient({ initialRows, resumen, userRole }: Props) {
         "nombre",
         "telefono",
         "porcentaje_comision",
+        "documento",
+        "tipo_vinculacion",
+        "salario_base",
+        "moneda_salario_id",
         "_total_ganado",
         "activo",
       ],
@@ -92,7 +136,7 @@ export function EmpleadosClient({ initialRows, resumen, userRole }: Props) {
       delete: { label: "eliminar", run: (id) => deleteEmpleado(id) },
       ...perms,
     }),
-    [resumenMap, perms],
+    [resumenMap, perms, userRole],
   );
 
   return <CrudClient config={config} rows={initialRows} />;

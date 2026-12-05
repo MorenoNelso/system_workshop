@@ -1,13 +1,13 @@
 /**
- * Tipos de la base de datos.
+ * Database types.
  *
- * Fase 1: tabla `usuarios` + RPC `get_user_role()`.
- * Fase 2: tablas de CRUD (clientes, motos, categorias_repuesto, proveedores,
- * repuestos, monedas). En fases posteriores se agregan las restantes o se
- * regeneran con la CLI de Supabase.
+ * Phase 1: `usuarios` table + `get_user_role()` RPC.
+ * Phase 2: CRUD tables (clientes, motos, categorias_repuesto, proveedores,
+ * repuestos, monedas). Later phases add the remaining ones or regenerate
+ * them with the Supabase CLI.
  */
 
-/** Roles válidos en `usuarios.rol` (check constraint en la DB). */
+/** Valid roles in `usuarios.rol` (DB check constraint). */
 export type Rol = "administrador" | "colaborador";
 
 export type Json =
@@ -214,6 +214,7 @@ export interface Database {
           moneda_salario_id: string | null;
           porcentaje_comision: number | null;
           activo: boolean;
+          es_dueno: boolean;
         }>;
         Insert: Insert<{
           usuario_id?: string | null;
@@ -225,6 +226,7 @@ export interface Database {
           moneda_salario_id?: string | null;
           porcentaje_comision?: number | null;
           activo?: boolean;
+          es_dueno?: boolean;
         }>;
         Update: Update<{
           usuario_id?: string | null;
@@ -236,6 +238,7 @@ export interface Database {
           moneda_salario_id?: string | null;
           porcentaje_comision?: number | null;
           activo?: boolean;
+          es_dueno?: boolean;
         }>;
         Relationships: [];
       };
@@ -501,6 +504,7 @@ export interface Database {
           moneda_id: string;
           metodo_pago: string | null;
           fecha: string;
+          tasa_aplicada: number | null;
         }>;
         Insert: Insert<{
           factura_id: string;
@@ -508,6 +512,7 @@ export interface Database {
           moneda_id: string;
           metodo_pago?: string | null;
           fecha?: string;
+          tasa_aplicada?: number | null;
         }>;
         Update: Update<{
           factura_id?: string;
@@ -515,6 +520,7 @@ export interface Database {
           moneda_id?: string;
           metodo_pago?: string | null;
           fecha?: string;
+          tasa_aplicada?: number | null;
         }>;
         Relationships: [];
       };
@@ -643,8 +649,16 @@ export interface Database {
         Returns: Rol | null;
       };
       try_lock: {
-        Args: { lock_id: number };
+        Args: { p_key: string; p_ttl_seconds?: number };
         Returns: boolean;
+      };
+      release_lock: {
+        Args: { p_key: string };
+        Returns: void;
+      };
+      eliminar_factura_atomica: {
+        Args: { p_factura_id: string };
+        Returns: { ok: boolean };
       };
       check_rate_limit: {
         Args: { p_id: string; p_max: number; p_window_ms: number };

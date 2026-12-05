@@ -1,36 +1,36 @@
 -- ============================================================
--- BOOTSTRAP INICIAL (deploy fresco / BD vacía)
--- Ejecutar en Supabase → SQL Editor, UNA vez por proyecto nuevo
--- (idempotente: se puede re-ejecutar sin duplicar)
+-- INITIAL BOOTSTRAP (fresh deploy / empty DB)
+-- Run in Supabase → SQL Editor, ONCE per new project
+-- (idempotent: can be re-run without duplicating)
 -- ============================================================
--- Sin esto el dashboard crashea (`monedas[0]` vacío) y nadie puede
--- entrar (no existe admin). Orden sugerido en deploy fresco:
---   1. Este archivo (monedas + configuración)
---   2. docs/schema-inicial + triggers + RLS (si el proyecto parte de cero)
---   3. Crear bucket `logos` en Storage (público, para logos del taller)
---   4. Crear el primer usuario en Auth → Dashboard → Authentication → Users
---   5. Paso PRIMER ADMIN (abajo) con el UUID del paso 4
---   6. Entrar a /tasas y registrar las tasas vigentes (manual, nunca auto)
+-- Without this the dashboard crashes (`monedas[0]` empty) and nobody can
+-- log in (no admin exists). Suggested order on a fresh deploy:
+--   1. This file (monedas + configuration)
+--   2. docs/schema-inicial + triggers + RLS (if the project starts from zero)
+--   3. Create the `logos` bucket in Storage (public, for the shop logos)
+--   4. Create the first user in Auth → Dashboard → Authentication → Users
+--   5. FIRST ADMIN step (below) with the UUID from step 4
+--   6. Go to /tasas and register the current rates (manual, never auto)
 --
--- UUIDs fijos para que futuros seeds/scripts referencien monedas estables.
+-- Fixed UUIDs so future seeds/scripts reference stable monedas.
 
--- ---- 1. Monedas base ----
+-- ---- 1. Base monedas ----
 INSERT INTO public.monedas (id, codigo, nombre, simbolo) VALUES
   ('10000000-0000-4000-8000-000000000001', 'COP', 'Peso Colombiano', '$'),
   ('10000000-0000-4000-8000-000000000002', 'USD', 'Dólar Estadounidense', '$'),
   ('10000000-0000-4000-8000-000000000003', 'VES', 'Bolívar Venezolano', 'Bs')
 ON CONFLICT (codigo) DO NOTHING;
 
--- ---- 2. Configuración del taller ----
+-- ---- 2. Shop configuration ----
 INSERT INTO public.configuracion_sistema (nombre_taller)
 SELECT 'Pacho Motos'
 WHERE NOT EXISTS (SELECT 1 FROM public.configuracion_sistema);
 
--- ---- 3. PRIMER ADMIN (descomentar y reemplazar) ----
--- 3a. Crea el usuario en el Dashboard: Authentication → Users → Add user
---     (email real del taller + contraseña de mínimo 10 caracteres).
--- 3b. Copia su UUID (columna UID) y pégalo abajo en <ADMIN_UUID> (2 veces).
--- 3c. Ejecuta solo este bloque.
+-- ---- 3. FIRST ADMIN (uncomment and replace) ----
+-- 3a. Create the user in the Dashboard: Authentication → Users → Add user
+--     (real shop email + password of at least 10 characters).
+-- 3b. Copy its UUID (UID column) and paste it below in <ADMIN_UUID> (2 times).
+-- 3c. Run only this block.
 --
 -- INSERT INTO public.usuarios (id, email, nombre, rol, activo)
 -- VALUES ('<ADMIN_UUID>', 'taller@tudominio.com', 'Dueño', 'administrador', true)
@@ -40,7 +40,7 @@ WHERE NOT EXISTS (SELECT 1 FROM public.configuracion_sistema);
 -- SELECT '<ADMIN_UUID>', 'Dueño', 100, true
 -- WHERE NOT EXISTS (SELECT 1 FROM public.empleados WHERE usuario_id = '<ADMIN_UUID>');
 
--- ---- Verificación ----
+-- ---- Verification ----
 -- SELECT codigo FROM public.monedas ORDER BY codigo;  -- COP, USD, VES
 -- SELECT nombre_taller FROM public.configuracion_sistema;
 -- SELECT email, rol FROM public.usuarios WHERE rol = 'administrador';

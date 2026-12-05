@@ -12,14 +12,14 @@ import {
 
 const PATH = "/tasas";
 
-/** Monedas disponibles (para selects y etiquetas). */
+/** Available currencies (for selects and labels). */
 export async function listMonedas() {
   const supabase = await db();
   const { data } = await supabase.from("monedas").select("*").order("codigo");
   return data ?? [];
 }
 
-/** Tasas vigentes (la más reciente por par) con nombre de monedas resueltos. */
+/** Current rates (the most recent per pair) with resolved currency names. */
 export async function listTasasVigentes() {
   const supabase = await db();
   const monedas = await listMonedas();
@@ -46,9 +46,9 @@ export async function listTasasVigentes() {
 }
 
 /**
- * Registra (o actualiza, insertando una nueva fila) la tasa de un par.
- * Solo `administrador`. Cada inserción guarda historial: la tasa vigente es
- * siempre la más reciente por par.
+ * Records (or updates, by inserting a new row) a pair's rate.
+ * Only `administrador`. Each insert keeps history: the current rate is
+ * always the most recent per pair.
  */
 export async function registrarTasa(raw: unknown): Promise<ActionResult> {
   const user = await requireRole("administrador");

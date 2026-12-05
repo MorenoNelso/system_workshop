@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import { RECUPERACION_HABILITADA } from "@/lib/auth/recuperacion";
 import { RecuperarForm } from "./recuperar-form";
 
+// Flujo apagado (ver lib/auth/recuperacion.ts): ni por URL directa.
 export const metadata: Metadata = {
   title: "Recuperar contraseña — Pacho Motos",
 };
 
 export default function RecuperarPage() {
-  // Flujo apagado (ver lib/auth/recuperacion.ts): ni por URL directa.
   if (!RECUPERACION_HABILITADA) redirect("/login");
   return (
     <main className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 py-12">

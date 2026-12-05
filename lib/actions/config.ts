@@ -14,7 +14,7 @@ export interface Configuracion {
 
 const DEFAULT_NOMBRE = "Pacho Motos";
 
-/** URLs públicas por defecto (fallback si no hay fila en la DB). */
+/** Default public URLs (fallback when there is no row in the DB). */
 const DEFAULT_URLS: Configuracion = {
   nombre_taller: DEFAULT_NOMBRE,
   logo_url:
@@ -28,8 +28,8 @@ const DEFAULT_URLS: Configuracion = {
 };
 
 /**
- * Lee la configuración del sistema (nombre + logos). Memoizado por request.
- * Si la DB no tiene fila aún, usa los valores por defecto.
+ * Reads the system configuration (name + logos). Memoized per request.
+ * If the DB has no row yet, uses the default values.
  */
 export const getConfiguracion = cache(
   async (): Promise<Configuracion> => {
@@ -61,7 +61,7 @@ export const getConfiguracion = cache(
         };
       }
     } catch {
-      // Sin sesión o sin permisos: usamos los defaults (públicos).
+      // No session or no permissions: use the defaults (public).
     }
     return DEFAULT_URLS;
   },

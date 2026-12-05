@@ -37,7 +37,7 @@ export function UsuariosClient({ usuarios: initial }: { usuarios: UsuarioRow[] }
     FormData
   >(crearUsuario, undefined);
 
-  // El último administrador ACTIVO no se puede degradar ni desactivar.
+  // The last ACTIVE administrator cannot be demoted or deactivated.
   const adminsActivos = usuarios.filter(
     (u) => u.rol === "administrador" && u.activo,
   ).length;
@@ -195,7 +195,7 @@ export function UsuariosClient({ usuarios: initial }: { usuarios: UsuarioRow[] }
         </form>
       ) : null}
 
-      {/* Listado */}
+      {/* Listing */}
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-zinc-200 text-sm">

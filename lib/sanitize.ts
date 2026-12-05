@@ -1,13 +1,13 @@
 /**
- * Sanitización de campos de texto libre antes de persistir.
- * Colapsa espacios múltiples y elimina caracteres de control.
+ * Sanitization of free-text fields before persisting.
+ * Collapses multiple spaces and removes control characters.
  */
 
 function collapseWhitespace(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
 
-/** Texto libre normalizado (una línea, sin espacios de más). */
+/** Normalized free text (single line, no extra spaces). */
 export function sanitizeText(value: unknown, max = 500): string {
   if (typeof value !== "string") return "";
   const cleaned = collapseWhitespace(value)
@@ -16,7 +16,7 @@ export function sanitizeText(value: unknown, max = 500): string {
   return cleaned;
 }
 
-/** Texto largo (textarea) que conserva saltos de línea pero sin control chars. */
+/** Long text (textarea) that keeps line breaks but removes control chars. */
 export function sanitizeParagraph(value: unknown, max = 2000): string {
   if (typeof value !== "string") return "";
   const cleaned = value
@@ -29,19 +29,19 @@ export function sanitizeParagraph(value: unknown, max = 2000): string {
   return cleaned.slice(0, max);
 }
 
-/** Normaliza un email a minúsculas y sin espacios. */
+/** Normalizes an email to lowercase and without spaces. */
 export function sanitizeEmail(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.trim().toLowerCase();
 }
 
-/** Teléfono: solo dígitos y símbolos comunes (+ - espacio). */
+/** Phone: only digits and common symbols (+ - space). */
 export function sanitizePhone(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.replace(/[^\d+ ()-]/g, "").trim().slice(0, 20);
 }
 
-/** Devuelve `null` para valores vacíos, texto limpio en caso contrario. */
+/** Returns `null` for empty values, clean text otherwise. */
 export function optionalText(value: unknown, max = 500): string | null {
   const cleaned = sanitizeText(value, max);
   return cleaned === "" ? null : cleaned;

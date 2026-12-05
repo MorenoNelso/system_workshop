@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-
 import { listClientes } from "@/lib/actions/clientes";
 import { requireUser } from "@/lib/auth/session";
 import { safeQuery } from "@/lib/safe-query";

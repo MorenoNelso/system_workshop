@@ -1,5 +1,5 @@
 /**
- * Skeleton loader para listas CRUD (se muestra mientras el server carga datos).
+ * Skeleton loader for CRUD lists (shown while the server loads data).
  */
 export function CrudSkeleton() {
   return (

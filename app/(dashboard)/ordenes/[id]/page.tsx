@@ -34,7 +34,7 @@ export default async function OrdenDetallePage({ params }: PageProps) {
     );
   }
 
-  // Filtrar repuestos activos para el selector
+  // Filter active parts for the selector
   const repuestosDisponibles = repuestos.filter((r) => r.activo);
 
   return (
