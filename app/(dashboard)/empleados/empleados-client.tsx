@@ -111,8 +111,8 @@ export function EmpleadosClient({ initialRows, resumen, userRole }: Props) {
           type: "text",
           visible: false,
           get: (row) => {
-            // "—" y no "$0.00": sin entrada no se sabe si es cero real
-            // (empleado sin trabajos) o dato no cargado (colaborador).
+            // "—" instead of "$0.00": with no entry it's unknown whether it's a real zero
+            // (employee with no jobs) or unloaded data (collaborator).
             const r = resumenMap[row.id as string];
             if (!r) return "—";
             return `$${r.total_ganado.toFixed(2)}`;

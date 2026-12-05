@@ -6,7 +6,7 @@ import { db } from "@/lib/actions/_crud-helpers";
 import type { createClient } from "@/lib/supabase/server";
 
 /* ------------------------------------------------------------------ */
-/* Formas de los datos que consumen los componentes                    */
+/* Data shapes consumed by the components                              */
 /* ------------------------------------------------------------------ */
 
 export interface MonedaBase {
@@ -60,7 +60,7 @@ export interface MiProduccion {
   totalComision: number;
   totalManoObra: number;
   cantidadServicios: number;
-  /** Servicios del mes donde fue ayudante (incluidos en lo anterior). */
+  /** Month's services where they were an assistant (included above). */
   cantidadAyudas: number;
 }
 
@@ -76,7 +76,7 @@ export interface DeduccionMes {
   }>;
 }
 
-/** YYYY-MM-DD en hora local (evita desfase UTC de toISOString). */
+/** YYYY-MM-DD in local time (avoids toISOString UTC offset). */
 function fechaLocalISO(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -88,7 +88,7 @@ function fechaLocalISO(d: Date): string {
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-/** Lunes de la semana de una fecha (00:00 local). */
+/** Monday of the week for a date (00:00 local). */
 function lunesDe(date: Date): Date {
   const d = new Date(date);
   const dia = d.getDay();
@@ -98,22 +98,22 @@ function lunesDe(date: Date): Date {
   return d;
 }
 
-/** Etiqueta compacta para una semana: "dd/mm". */
+/** Compact label for a week: "dd/mm". */
 function etiquetaSemana(inicio: Date): string {
   const dd = String(inicio.getDate()).padStart(2, "0");
   const mm = String(inicio.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}`;
 }
 
-/** Obtiene las monedas y asume la primera (COP) como base. */
+/** Gets the currencies and assumes the first (COP) as the base. */
 async function getMonedasYBase(supabase: Awaited<ReturnType<typeof createClient>>) {
   const { data } = await supabase
     .from("monedas")
     .select("*")
     .order("codigo");
   const monedas = (data ?? []) as unknown as MonedaBase[];
-  // Sin monedas no hay base para convertir: fallar con mensaje claro en vez
-  // de TypeError en `monedas[0].id`. Requiere el seed inicial (ver
+  // Without currencies there is no base to convert: fail with a clear message
+  // instead of a TypeError on `monedas[0].id`. Requires the initial seed (see
   // supabase/migrations/20260930_bootstrap_inicial.sql).
   if (monedas.length === 0) {
     throw new Error("No hay monedas configuradas. Registra COP, USD y VES antes de operar.");
@@ -122,7 +122,7 @@ async function getMonedasYBase(supabase: Awaited<ReturnType<typeof createClient>
 }
 
 /* ------------------------------------------------------------------ */
-/* Alertas de stock bajo                                              */
+/* Low stock alerts                                                   */
 /* ------------------------------------------------------------------ */
 
 export async function getAlertasStock(): Promise<AlertaStock[]> {
@@ -139,7 +139,7 @@ export async function getAlertasStock(): Promise<AlertaStock[]> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Resumen de órdenes por estado                                      */
+/* Orders summary by status                                          */
 /* ------------------------------------------------------------------ */
 
 export async function getResumenOrdenes(): Promise<ResumenOrdenes> {
@@ -161,7 +161,7 @@ export async function getResumenOrdenes(): Promise<ResumenOrdenes> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Ventas semanales (gráfico — solo admin)                            */
+/* Weekly sales (chart — admin only)                                 */
 /* ------------------------------------------------------------------ */
 
 export async function getVentasSemanales(
@@ -228,7 +228,7 @@ export async function getVentasSemanales(
 }
 
 /* ------------------------------------------------------------------ */
-/* Ingresos por mecánico (solo admin)                                 */
+/* Revenue by mechanic (admin only)                                  */
 /* ------------------------------------------------------------------ */
 
 export async function getIngresosPorMecanico(): Promise<{
@@ -319,8 +319,8 @@ export async function getIngresosPorMecanico(): Promise<{
     entry.cantidadServicios += 1;
   }
 
-  // Trabajos como ayudante: también son ganancia del que ayudó.
-  // Lectura plana (sin joins) + nombres por lote.
+  // Assistant work: also counts as earnings for the assistant.
+  // Flat read (no joins) + names in batch.
   const { data: ayudas } = await supabase
     .from("orden_detalle_mano_obra")
     .select("ayudante_id, ayudante_monto, moneda_id")
@@ -372,7 +372,7 @@ export async function getIngresosPorMecanico(): Promise<{
 }
 
 /* ------------------------------------------------------------------ */
-/* Ventas por rango de fechas (solo admin, llamable desde cliente)     */
+/* Sales by date range (admin only, callable from client)            */
 /* ------------------------------------------------------------------ */
 
 export async function getVentasPorRango(
@@ -403,7 +403,7 @@ export async function getVentasPorRango(
     estado_pago: "pendiente" | "cuotas" | "pagada" | "anulada";
   }[];
 
-  // Cobrado real = suma de pagos (las cuotas aportan parcial).
+  // Actual collected = sum of payments (installments contribute partially).
   const idsVigentes = filas.filter((f) => f.estado_pago !== "anulada").map((f) => f.id);
   const monedaPorFactura = new Map(filas.map((f) => [f.id, f.moneda_id]));
   const cobradoPorFactura: Record<string, number> = {};
@@ -463,15 +463,15 @@ export async function getVentasPorRango(
 }
 
 /* ------------------------------------------------------------------ */
-/* Mi producción (colaborador)                                        */
+/* My production (collaborator)                                      */
 /* ------------------------------------------------------------------ */
 
 export async function getMiProduccion(
   usuarioId: string,
 ): Promise<{ produccion: MiProduccion; moneda: MonedaBase; deducciones: DeduccionMes; gananciaNeta: number } | null> {
-  // Seguridad: el colaborador solo puede ver su propia producción.
-  // Se ignora el parámetro y se usa el usuario de la sesión, salvo que
-  // quien llame sea administrador (p. ej. soporte).
+  // Security: a collaborator can only see their own production.
+  // The parameter is ignored and the session user is used, unless the
+  // caller is an administrator (e.g. support).
   const sessionUser = await getCurrentUser();
   if (!sessionUser) return null;
   const efectivoUsuarioId =
@@ -490,16 +490,16 @@ export async function getMiProduccion(
 
   if (!empleado) return null;
 
-  // ---- 1. Órdenes asignadas (no entregadas) ----
+  // ---- 1. Assigned orders (not delivered) ----
   const { count } = await supabase
     .from("ordenes_servicio")
     .select("id", { count: "exact", head: true })
     .eq("empleado_asignado_id", empleado.id)
     .neq("estado", "entregado");
 
-  // ---- 2. Mano de obra + comisiones DEL MES (por fecha_ingreso de la orden) ----
-  // orden_detalle_mano_obra no tiene fecha propia: se usa la fecha_ingreso
-  // de la orden para que comisiones y deducciones compartan el mismo periodo.
+  // ---- 2. Labor + commissions FOR THE MONTH (by the order's fecha_ingreso) ----
+  // orden_detalle_mano_obra has no date of its own: the order's fecha_ingreso
+  // is used so commissions and deductions share the same period.
   const hoy = new Date();
   const inicioMes = fechaLocalISO(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
   const finMes = fechaLocalISO(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0));
@@ -537,8 +537,8 @@ export async function getMiProduccion(
     if (convCom !== null) totalComision += convCom;
   }
 
-  // ---- 2b. Servicios de facturas DIRECTAS (venta rápida) del mes ----
-  // factura_detalle_servicios no tiene fecha propia: se usa fecha_emision.
+  // ---- 2b. Services from DIRECT invoices (quick sale) for the month ----
+  // factura_detalle_servicios has no date of its own: fecha_emision is used.
   const { data: servDirectos } = await supabase
     .from("factura_detalle_servicios")
     .select("monto, comision_calculada, moneda_id, factura:facturas(fecha_emision)")
@@ -566,9 +566,9 @@ export async function getMiProduccion(
     cantidadServicios += 1;
   }
 
-  // ---- 2c. Trabajos como AYUDANTE del mes (el titular es otro mecánico) ----
-  // Sin esto, lo que gana ayudando es invisible en su propio dashboard
-  // (el admin sí lo veía en getResumenEmpleados). Mes por fecha_ingreso.
+  // ---- 2c. Work as ASSISTANT for the month (the lead is another mechanic) ----
+  // Without this, assistant earnings are invisible on their own dashboard
+  // (the admin did see them in getResumenEmpleados). Month by fecha_ingreso.
   const { data: ayudas } = await supabase
     .from("orden_detalle_mano_obra")
     .select("ayudante_monto, moneda_id, orden:ordenes_servicio(fecha_ingreso)")
@@ -595,7 +595,7 @@ export async function getMiProduccion(
     cantidadAyudas += 1;
   }
 
-  // ---- 3. Deducciones del mes para este empleado ----
+  // ---- 3. Month's deductions for this employee ----
   const { data: deducciones } = await supabase
     .from("deducciones_mecanico")
     .select("id, descripcion, costo, moneda_id, fecha")
@@ -627,7 +627,7 @@ export async function getMiProduccion(
     });
   }
 
-  // ---- 4. Ganancia neta del mes = comisiones del mes - deducciones del mes ----
+  // ---- 4. Net month profit = month commissions - month deductions ----
   const gananciaNeta = totalComision - totalDeducciones;
 
   return {
@@ -649,7 +649,7 @@ export async function getMiProduccion(
 }
 
 /* ------------------------------------------------------------------ */
-/* Ganancias (solo admin)                                              */
+/* Profits (admin only)                                              */
 /* ------------------------------------------------------------------ */
 
 export interface GananciaVenta {
@@ -659,7 +659,7 @@ export interface GananciaVenta {
   ingreso: number;
   egreso: number;
   comisionMecanico: number;
-  /** Monto fijo pagado a ayudantes (sale del taller) */
+  /** Fixed amount paid to assistants (leaves the workshop) */
   ayudaMecanico: number;
   ganancia: number;
 }
@@ -669,7 +669,7 @@ export interface GananciaDia {
   ingreso: number;
   egreso: number;
   comisionMecanico: number;
-  /** Monto fijo pagado a ayudantes (sale del taller) */
+  /** Fixed amount paid to assistants (leaves the workshop) */
   ayudaMecanico: number;
   ganancia: number;
   cantidad: number;
@@ -679,25 +679,25 @@ export interface GananciasResultado {
   hoy: GananciaVenta[];
   diasAnteriores: GananciaDia[];
   moneda: MonedaBase;
-  /** Ganancia del taller antes de retiros y deducciones */
+  /** Workshop profit before withdrawals and deductions */
   gananciaTallerMes: number;
-  /** Total de retiros personales del dueño en el mes */
+  /** Total owner's personal withdrawals in the month */
   retirosMes: number;
-  /** Total de deducciones de materiales a mecánicos en el mes */
+  /** Total material deductions applied to mechanics in the month */
   deduccionesMes: number;
-  /** Ganancia neta = gananciaTaller - retiros - deducciones */
+  /** Net profit = workshopProfit - withdrawals - deductions */
   gananciaNetaMes: number;
-  /** ID del usuario dueño (admin que también es mecánico) */
+  /** Owner user ID (admin who is also a mechanic) */
   duenoId: string | null;
 }
 
 /**
- * Calcula ganancias por factura (ingreso − egreso − comisión mecánico − ayuda).
- * - "hoy": detalle por factura del día actual.
- * - "diasAnteriores": solo el total por día (sin desglose por venta).
- * Todo convertido a la moneda base (COP) con tasas vigentes.
- * La comisión del dueño no resta (queda en el taller); lo pagado a
- * ayudantes sí resta porque sale del taller al empleado que ayudó.
+ * Computes profit per invoice (income − expense − mechanic commission − assistant).
+ * - "hoy": per-invoice detail for the current day.
+ * - "diasAnteriores": only the daily total (no per-sale breakdown).
+ * Everything converted to the base currency (COP) with current rates.
+ * The owner's commission is not subtracted (stays in the workshop); amounts
+ * paid to assistants are subtracted because they leave the workshop.
  */
 export async function getGanancias(): Promise<GananciasResultado> {
   await requireRole("administrador");
@@ -707,7 +707,7 @@ export async function getGanancias(): Promise<GananciasResultado> {
   const monedaBase = monedas[0];
   const tasas = await getTasasVigentes(supabase);
 
-  // Identificar al dueño: admin que también tiene registro en empleados
+  // Identify the owner: an admin who also has an employees record
   const { data: adminUser } = await supabase.auth.getUser();
   let duenoId: string | null = null;
   if (adminUser?.user) {
@@ -738,7 +738,7 @@ export async function getGanancias(): Promise<GananciasResultado> {
     fecha_emision: string;
   }[];
 
-  // Cargar detalles en batch: 2 queries en vez de 2N
+  // Load details in batch: 2 queries instead of 2N
   const ordenIds = filas.filter((f) => f.orden_id).map((f) => f.orden_id as string);
   const facturaIds = filas.filter((f) => !f.orden_id).map((f) => f.id);
 
@@ -769,7 +769,7 @@ export async function getGanancias(): Promise<GananciasResultado> {
       : { data: [] as Record<string, unknown>[] },
   ]);
 
-  // Indexar por orden_id / factura_id para acceso O(1)
+  // Index by orden_id / factura_id for O(1) access
   const repByOrdenMap: Record<string, { cantidad: number; precio: number; costo: number | null; moneda_id: string }[]> = {};
   for (const r of repByOrden.data ?? []) {
     const oid = r.orden_id as string;
@@ -816,7 +816,7 @@ export async function getGanancias(): Promise<GananciasResultado> {
       comision: s.comision_calculada === null ? null : Number(s.comision_calculada),
       moneda_id: s.moneda_id as string,
       empleado_id: s.empleado_id as string | null,
-      // factura_detalle_servicios no tiene columnas de ayudante: solo las órdenes
+      // factura_detalle_servicios has no assistant columns: only orders do
       ayuda: null,
     });
   }
@@ -845,7 +845,7 @@ export async function getGanancias(): Promise<GananciasResultado> {
         const convCom = convertir(m.comision, m.moneda_id, monedaBase.id, tasas);
         if (convCom !== null) comision += convCom;
       }
-      // Lo pagado al ayudante sale del taller, sin importar quién sea el titular
+      // Amount paid to the assistant leaves the workshop, regardless of the lead
       if (m.ayuda !== null && m.ayuda !== undefined) {
         const convAyuda = convertir(m.ayuda, m.moneda_id, monedaBase.id, tasas);
         if (convAyuda !== null) ayuda += convAyuda;
@@ -867,7 +867,7 @@ export async function getGanancias(): Promise<GananciasResultado> {
   const ventasHoy = conMontos.filter((v) => new Date(v.fecha) >= hoy);
   const diasPrevios = conMontos.filter((v) => new Date(v.fecha) < hoy);
 
-  // Agrupar días anteriores por fecha (solo total del día).
+  // Group previous days by date (day total only).
   const porDia = new Map<string, GananciaDia>();
   for (const v of diasPrevios) {
     const clave = v.fecha.slice(0, 10);
@@ -884,14 +884,14 @@ export async function getGanancias(): Promise<GananciasResultado> {
     d.cantidad += 1;
   }
 
-  // Calcular totales del mes actual para retiros y deducciones
+  // Compute current month totals for withdrawals and deductions
   const now = new Date();
   const mesActual = now.getMonth() + 1;
   const anioActual = now.getFullYear();
   const fechaInicioMes = `${anioActual}-${String(mesActual).padStart(2, "0")}-01`;
   const fechaFinMes = new Date(anioActual, mesActual, 0).toISOString().split("T")[0];
 
-  // Retiros personales del dueño en el mes
+  // Owner's personal withdrawals in the month
   const { data: gastosMes } = await supabase
     .from("gastos")
     .select("monto, moneda_id")
@@ -904,7 +904,7 @@ export async function getGanancias(): Promise<GananciasResultado> {
     if (conv !== null) retirosMes += conv;
   }
 
-  // Deducciones de materiales a mecánicos en el mes
+  // Material deductions applied to mechanics in the month
   const { data: deduccionesMesData } = await supabase
     .from("deducciones_mecanico")
     .select("costo, moneda_id")
@@ -917,7 +917,7 @@ export async function getGanancias(): Promise<GananciasResultado> {
     if (conv !== null) deduccionesMes += conv;
   }
 
-  // Ganancia del mes (solo facturas del mes)
+  // Month profit (only invoices from the month)
   const ventasMes = conMontos.filter(
     (v) => new Date(v.fecha) >= new Date(fechaInicioMes) && new Date(v.fecha) <= new Date(fechaFinMes),
   );

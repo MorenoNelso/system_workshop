@@ -11,8 +11,8 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
-// Reglas de caching para el Service Worker.
-// RSC (_rsc) y chunks estáticos NO se interceptan — el browser los maneja.
+// Caching rules for the Service Worker.
+// RSC (_rsc) and static chunks are NOT intercepted — the browser handles them.
 const runtimeCaching = [
   {
     matcher: ({ request }: { request: Request }) =>

@@ -1,14 +1,14 @@
 -- ============================================================
--- Una orden puede tener UNA sola factura ACTIVA; las anuladas liberan.
--- Ejecutar en Supabase → SQL Editor (idempotente)
+-- An order can have only ONE ACTIVE invoice; voided ones free it up.
+-- Run in Supabase → SQL Editor (idempotent)
 -- ============================================================
--- Antes: idx_facturas_orden_unica impedía facturar de nuevo una orden
--- anulada (la refacturación tras corregir errores era imposible).
--- Ahora: la unicidad solo rige para facturas no anuladas. Las ventas
--- directas (orden_id NULL) siguen sin colisionar.
+-- Before: idx_facturas_orden_unica prevented invoicing a voided order
+-- again (re-invoicing after fixing errors was impossible).
+-- Now: uniqueness applies only to non-voided invoices. Direct sales
+-- (orden_id NULL) still do not collide.
 --
--- Requiere: el código filtra por estado (ordenYaTieneFactura ignora
--- 'anulada' y listOrdenesFacturables pide estado_pago).
+-- Requires: the code filters by state (ordenYaTieneFactura ignores
+-- 'anulada' and listOrdenesFacturables requests estado_pago).
 
 DROP INDEX IF EXISTS public.idx_facturas_orden_unica;
 
@@ -16,7 +16,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_facturas_orden_activa
   ON public.facturas (orden_id)
   WHERE orden_id IS NOT NULL AND estado_pago <> 'anulada';
 
--- Verificación:
+-- Verification:
 -- SELECT indexname, indexdef FROM pg_indexes
 --  WHERE tablename = 'facturas' AND indexname LIKE 'idx_facturas_orden%';
--- Debe salir SOLO idx_facturas_orden_activa con WHERE ... <> 'anulada'.
+-- Only idx_facturas_orden_activa should appear with WHERE ... <> 'anulada'.

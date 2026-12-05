@@ -5,8 +5,8 @@ import * as Sentry from "@sentry/nextjs";
 import type { Database } from "@/types/database.types";
 
 /**
- * Rutas públicas — accesibles sin sesión iniciada.
- * El resto de rutas de la app son protegidas por defecto.
+ * Public routes — accessible without an active session.
+ * The rest of the app routes are protected by default.
  */
 const PUBLIC_PATHS = ["/login", "/recuperar"];
 
@@ -17,11 +17,11 @@ function isPublicPath(pathname: string): boolean {
 }
 
 /**
- * Refresca la sesión de Supabase en cada request y aplica redirects
- * de autenticación (check optimista, sin consultar la DB).
+ * Refreshes the Supabase session on every request and applies
+ * authentication redirects (optimistic check, without querying the DB).
  *
- * La verificación fina de rol se hace server-side (layout + RLS),
- * nunca solamente en el proxy.
+ * Fine-grained role verification is done server-side (layout + RLS),
+ * never only in the proxy.
  */
 export async function updateSession(
   request: NextRequest,
@@ -49,9 +49,9 @@ export async function updateSession(
     },
   );
 
-  // IMPORTANTE: `getUser()` valida el token contra el servidor de Auth
-  // y refresca la cookie si es necesario. No usar `getSession()`, que solo
-  // lee la cookie y puede devolver datos manipulables.
+  // IMPORTANT: `getUser()` validates the token against the Auth server
+  // and refreshes the cookie if needed. Do not use `getSession()`, which only
+  // reads the cookie and may return tamperable data.
   const { pathname } = request.nextUrl;
   const publicRoute = isPublicPath(pathname);
 
@@ -63,19 +63,19 @@ export async function updateSession(
     } = await supabase.auth.getUser();
     user = authUser;
 
-    // Sesión débil: usuario logueó con contraseña pero aún no completa el 2FA.
+    // Weak session: user logged in with password but has not completed 2FA yet.
     if (user) {
       const { data: aal } =
         await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       mfaPending = aal?.currentLevel === "aal1" && aal?.nextLevel === "aal2";
     }
   } catch (err) {
-    // Error de red (Supabase inalcanzable): dejar pasar con las cookies
-    // existentes. Las cookies httpOnly siguen válidas; RLS protege la DB.
-    // Si no hay cookies de sesión, el usuario será redirigido a /login
-    // en el layout (que también maneja este caso).
+    // Network error (Supabase unreachable): let it through with the existing
+    // cookies. The httpOnly cookies remain valid; RLS protects the DB.
+    // If there are no session cookies, the user will be redirected to /login
+    // in the layout (which also handles this case).
     Sentry.captureException(err, { extra: { source: "proxy-auth" } });
-    // Verificar si hay cookies de sesión como indicador de login previo
+    // Check for session cookies as an indicator of a previous login
     const hasSessionCookie = request.cookies.getAll().some(
       (c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"),
     );
@@ -85,11 +85,11 @@ export async function updateSession(
       url.searchParams.set("redirect", pathname);
       return NextResponse.redirect(url);
     }
-    // Si hay cookies, dejar pasar — el layout decidirá
+    // If there are cookies, let it through — the layout will decide
     return supabaseResponse;
   }
 
-  // Sin sesión intentando entrar a una ruta protegida → /login
+  // No session trying to access a protected route → /login
   if (!user && !publicRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
@@ -97,8 +97,8 @@ export async function updateSession(
     return NextResponse.redirect(url);
   }
 
-  // Sesión débil (2FA pendiente) en ruta protegida → vuelve a /login
-  // para mostrar el paso del código TOTP.
+  // Weak session (2FA pending) on a protected route → back to /login
+  // to show the TOTP code step.
   if (user && mfaPending && !publicRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
@@ -106,8 +106,8 @@ export async function updateSession(
     return NextResponse.redirect(url);
   }
 
-  // Usuario con sesión completa tratando de ver /login o /recuperar → home
-  // (Solo si no viene rebotado con parámetro ?redirect=...)
+  // User with a complete session trying to view /login or /recuperar → home
+  // (Only if not bounced with a ?redirect=... parameter)
   if (
     user &&
     !mfaPending &&

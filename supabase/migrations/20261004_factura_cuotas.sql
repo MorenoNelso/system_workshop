@@ -1,13 +1,13 @@
 -- ============================================================
--- Fiados por cuotas: estado intermedio + motivo en anulación con cobros
--- Ejecutar en Supabase → SQL Editor (idempotente)
+-- Installment credit: intermediate state + reason on void with payments
+-- Run in Supabase → SQL Editor (idempotent)
 -- ============================================================
--- El taller fía: un pago puede cubrir solo parte del total.
--- Nuevo estado `cuotas` (= "En cuotas" en UI). Sin límite mínimo por
--- abono (se acuerda verbal); el sistema solo bloquea sobrepago y $0.
+-- The shop offers credit: a payment may cover only part of the total.
+-- New state `cuotas` (= "En cuotas" in the UI). No minimum per
+-- installment (agreed verbally); the system only blocks overpayment and $0.
 --
--- 1. Ampliar el CHECK de estado_pago (nombre real del constraint varía;
---    se detecta y reemplaza dinámicamente).
+-- 1. Widen the CHECK on estado_pago (the real constraint name varies;
+--    it is detected and replaced dynamically).
 
 DO $$
 DECLARE
@@ -28,8 +28,8 @@ ALTER TABLE public.facturas
   ADD CONSTRAINT facturas_estado_pago_check
   CHECK (estado_pago IN ('pendiente', 'cuotas', 'pagada', 'anulada'));
 
--- 2. Anulación: motivo exigible también en cuotas (ya hay dinero movido).
---    Reemplaza la versión anterior (misma firma, cuerpo actualizado).
+-- 2. Voiding: reason also required for cuotas (money has already moved).
+--    Replaces the previous version (same signature, updated body).
 CREATE OR REPLACE FUNCTION public.anular_factura_atomica(
   p_factura_id uuid,
   p_motivo text DEFAULT NULL
@@ -61,21 +61,21 @@ BEGIN
     RAISE EXCEPTION 'Para anular una factura con cobros indica el motivo';
   END IF;
 
-  -- 1. Reversar TODOS los pagos asociados (uno o varios abonos)
+  -- 1. Reverse ALL associated payments (one or several installments)
   DELETE FROM public.pagos WHERE factura_id = p_factura_id;
 
-  -- 2. Devolver stock SOLO de venta directa (detalle vacío en órdenes:
-  --    ahí el stock se descontó en la orden, no hay doble devolución).
+  -- 2. Return stock ONLY for direct sales (empty detail in orders:
+  --    there stock was deducted in the order, so no double return).
   INSERT INTO public.movimientos_inventario (repuesto_id, tipo, cantidad, motivo, usuario_id)
   SELECT repuesto_id, 'entrada', cantidad,
     'Devolución por anulación de factura', auth.uid()
   FROM public.factura_detalle_repuestos WHERE factura_id = p_factura_id;
 
-  -- 3. Marcar anulada (la fila se conserva: la anulación no borra)
+  -- 3. Mark as voided (the row is kept: voiding does not delete)
   UPDATE public.facturas SET estado_pago = 'anulada' WHERE id = p_factura_id;
 
-  -- 4. Auditoría explícita (registro_id es NOT NULL en la tabla real;
-  --    accion 'update' por el CHECK de la tabla).
+  -- 4. Explicit audit (registro_id is NOT NULL in the real table;
+  --    accion 'update' because of the table's CHECK).
   INSERT INTO public.logs_auditoria (usuario_id, tabla_afectada, registro_id, accion, datos_anteriores, datos_nuevos)
   VALUES (
     auth.uid(),
@@ -99,7 +99,7 @@ END;
 $$;
 
 -- ----------------------------------------------------------------
--- Verificación:
+-- Verification:
 -- SELECT conname FROM pg_constraint WHERE conrelid = 'public.facturas'::regclass AND contype = 'c';
--- Debe salir facturas_estado_pago_check con IN ('pendiente','cuotas','pagada','anulada').
+-- facturas_estado_pago_check should appear with IN ('pendiente','cuotas','pagada','anulada').
 -- ----------------------------------------------------------------

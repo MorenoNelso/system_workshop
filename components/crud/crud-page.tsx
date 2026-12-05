@@ -7,9 +7,9 @@ interface PageProps {
 }
 
 /**
- * Server component que carga las filas y delega el CRUD interactivo al cliente.
- * El fetch ocurre en el servidor; durante la espera Next.js muestra el
- * `loading.tsx` (skeleton) de la ruta.
+ * Server component that loads the rows and delegates the interactive CRUD to the client.
+ * The fetch happens on the server; while waiting, Next.js shows the
+ * route's `loading.tsx` (skeleton).
  */
 export async function CrudPage({ config, fetchRows }: PageProps) {
   const rows = await fetchRows();

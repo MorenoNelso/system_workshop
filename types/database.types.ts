@@ -1,13 +1,13 @@
 /**
- * Tipos de la base de datos.
+ * Database types.
  *
- * Fase 1: tabla `usuarios` + RPC `get_user_role()`.
- * Fase 2: tablas de CRUD (clientes, motos, categorias_repuesto, proveedores,
- * repuestos, monedas). En fases posteriores se agregan las restantes o se
- * regeneran con la CLI de Supabase.
+ * Phase 1: `usuarios` table + `get_user_role()` RPC.
+ * Phase 2: CRUD tables (clientes, motos, categorias_repuesto, proveedores,
+ * repuestos, monedas). Later phases add the remaining ones or regenerate
+ * them with the Supabase CLI.
  */
 
-/** Roles válidos en `usuarios.rol` (check constraint en la DB). */
+/** Valid roles in `usuarios.rol` (DB check constraint). */
 export type Rol = "administrador" | "colaborador";
 
 export type Json =

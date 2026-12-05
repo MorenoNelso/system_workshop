@@ -40,8 +40,8 @@ export type CrearUsuarioState =
   | undefined;
 
 /**
- * Crea un usuario: primero en Supabase Auth (para que pueda iniciar sesión)
- * y luego en `public.usuarios` (rol + nombre). Solo administrador.
+ * Creates a user: first in Supabase Auth (so they can sign in)
+ * and then in `public.usuarios` (role + name). Admin only.
  */
 export async function crearUsuario(
   _prev: CrearUsuarioState,
@@ -65,7 +65,7 @@ export async function crearUsuario(
 
   const admin = createAdminClient();
 
-  // 1. Crear en Supabase Auth (confirmado para que pueda loguear directo).
+  // 1. Create in Supabase Auth (confirmed so they can log in directly).
   const { data: authUser, error: authError } = await admin.auth.admin.createUser(
     {
       email: parsed.data.email,
@@ -83,7 +83,7 @@ export async function crearUsuario(
     return { message: "No se pudo crear el usuario. Intenta de nuevo." };
   }
 
-  // 2. Registrar en public.usuarios con su rol.
+  // 2. Register in public.usuarios with their role.
   const { error: dbError } = await admin.from("usuarios").insert({
     id: authUser.user.id,
     email: parsed.data.email,
@@ -92,18 +92,18 @@ export async function crearUsuario(
     activo: true,
   });
   if (dbError) {
-    // Revertir el usuario de auth para no dejar datos huérfanos.
+    // Revert the auth user to avoid orphaned data.
     await admin.auth.admin.deleteUser(authUser.user.id);
     return { message: "No se pudo guardar el usuario. Intenta de nuevo." };
   }
 
-  // 3. Crear automáticamente su registro de empleado para que pueda
-  //    trabajar como mecánico desde el día uno (sin SQL manual):
-  //    - colaborador → 30% (su ganancia por trabajo)
-  //    - administrador/dueño → 100% (todo lo que cobra queda en el taller;
-  //      la lógica de `duenoId` en ganancias ya excluye su comisión del costo)
-  //    NOTA: supabase-js NO lanza excepción en insert: retorna { error }.
-  //    Por eso se revisa `error` explícitamente en vez de try/catch.
+  // 3. Automatically create their employee record so they can
+  //    work as a mechanic from day one (no manual SQL):
+  //    - collaborator → 30% (their earnings per job)
+  //    - administrator/owner → 100% (everything they charge stays in the workshop;
+  //      the `duenoId` logic in profits already excludes their commission from cost)
+  //    NOTE: supabase-js does NOT throw on insert: it returns { error }.
+  //    That is why `error` is checked explicitly instead of try/catch.
   let advertenciaEmpleado: string | undefined;
   if (authUser.user?.id) {
     const porcentajeInicial = parsed.data.rol === "administrador" ? 100 : 30;
@@ -116,8 +116,8 @@ export async function crearUsuario(
       es_dueno: parsed.data.rol === "administrador",
     });
     if (empError) {
-      // No se revierte el usuario: se puede vincular el empleado
-      // manualmente después. Pero se avisa para que no pase desapercibido.
+      // The user is not reverted: the employee can be linked
+      // manually later. But a warning is shown so it does not go unnoticed.
       console.error("No se pudo crear el empleado automático:", empError.message);
       advertenciaEmpleado =
         " El empleado no se creó automáticamente; vincúlalo manualmente en Empleados.";
@@ -130,7 +130,7 @@ export async function crearUsuario(
   };
 }
 
-/** Lista los usuarios del sistema (solo admin). */
+/** Lists the system users (admin only). */
 export async function listUsuarios(): Promise<UsuarioRow[]> {
   await requireRole("administrador");
   const supabase = await createClient();
@@ -142,7 +142,7 @@ export async function listUsuarios(): Promise<UsuarioRow[]> {
   return (data ?? []) as unknown as UsuarioRow[];
 }
 
-/** Cuenta los administradores ACTIVOS (service role). */
+/** Counts ACTIVE administrators (service role). */
 async function contarAdminsActivos(admin: ReturnType<typeof createAdminClient>): Promise<number> {
   const { count } = await admin
     .from("usuarios")
@@ -153,8 +153,8 @@ async function contarAdminsActivos(admin: ReturnType<typeof createAdminClient>):
 }
 
 /**
- * Activa o desactiva un usuario (solo admin).
- * Protección: no se puede desactivar al ÚLTIMO administrador activo.
+ * Activates or deactivates a user (admin only).
+ * Protection: the LAST active administrator cannot be deactivated.
  */
 export async function toggleUsuarioActivo(
   id: string,
@@ -163,7 +163,7 @@ export async function toggleUsuarioActivo(
   await requireRole("administrador");
   const admin = createAdminClient();
 
-  // Si se intenta desactivar, verificar que no sea el último admin activo.
+  // If disabling, verify it is not the last active admin.
   if (!activo) {
     const { data: target } = await admin
       .from("usuarios")
@@ -190,8 +190,8 @@ export async function toggleUsuarioActivo(
 }
 
 /**
- * Cambia el rol de un usuario (solo admin).
- * Protección: no se puede degradar al ÚLTIMO administrador activo.
+ * Changes a user's role (admin only).
+ * Protection: the LAST active administrator cannot be demoted.
  */
 export async function cambiarRolUsuario(
   id: string,
@@ -200,7 +200,7 @@ export async function cambiarRolUsuario(
   await requireRole("administrador");
   const admin = createAdminClient();
 
-  // Si se intenta quitar el rol admin, verificar que no sea el último.
+  // If removing the admin role, verify it is not the last one.
   if (rol === "colaborador") {
     const { data: target } = await admin
       .from("usuarios")

@@ -1,7 +1,7 @@
 /**
- * Envuelve una Promise para que no crashee la página offline.
- * Si la promesa falla (Supabase inalcanzable), retorna un fallback vacío.
- * Perfecto para Server Components que leen de la DB.
+ * Wraps a Promise so the offline page does not crash.
+ * If the promise fails (Supabase unreachable), returns an empty fallback.
+ * Perfect for Server Components that read from the DB.
  */
 export async function safeQuery<T>(
   promise: Promise<T>,

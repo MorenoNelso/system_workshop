@@ -3,14 +3,14 @@ import { fmtMonto } from "@/lib/currency";
 
 type Datos = Record<string, unknown>;
 
-/** Nombres resueltos en lote para no mostrar UUIDs crudos. Todo opcional. */
+/** Names resolved in batch to avoid showing raw UUIDs. All optional. */
 export interface AuditoriaCtx {
   clientes?: Record<string, string>;
   facturas?: Record<string, number>;
   monedas?: Record<string, string>;
 }
 
-/** Claves técnicas que nunca se muestran tal cual (UUIDs, snapshots internos). */
+/** Technical keys never shown as-is (UUIDs, internal snapshots). */
 const IDS_TECNICOS = new Set([
   "id",
   "orden_id",
@@ -25,7 +25,7 @@ const IDS_TECNICOS = new Set([
   "fecha_emision",
 ]);
 
-/** Claves que representan dinero y se formatean con símbolo. */
+/** Keys representing money, formatted with a symbol. */
 const ES_DINERO = /monto|total|costo|precio|comision/i;
 
 function dinero(v: unknown, monedaId: unknown, ctx: AuditoriaCtx): string {
@@ -81,7 +81,7 @@ function monedaDe(...dss: Datos[]): unknown {
   return null;
 }
 
-/** Frase legible de lo que pasó. Nunca muestra UUIDs crudos. */
+/** Readable sentence of what happened. Never shows raw UUIDs. */
 export function describirCambio(log: LogAuditoria, ctx: AuditoriaCtx = {}): string {
   const antes: Datos = log.datos_anteriores ?? {};
   const despues: Datos = log.datos_nuevos ?? {};
@@ -150,7 +150,7 @@ export function describirCambio(log: LogAuditoria, ctx: AuditoriaCtx = {}): stri
     return `Ajustó stock de ${nombre}: ${fmtValor("n", antes.stock_actual, null, ctx)} → ${fmtValor("n", despues.stock_actual, null, ctx)}`;
   }
 
-  // Genérico: solo campos relevantes (sin ids técnicos).
+  // Generic: only relevant fields (no technical ids).
   const moneda = monedaDe(despues, antes);
   const cambios: string[] = [];
   for (const [clave, valorNuevo] of Object.entries(despues)) {
@@ -171,7 +171,7 @@ export function describirCambio(log: LogAuditoria, ctx: AuditoriaCtx = {}): stri
   return nombreEntidad ? `Modificó ${nombreEntidad}` : "Modificó el registro";
 }
 
-/** Etiqueta legible para cada tabla. */
+/** Readable label for each table. */
 export function etiquetaTabla(tabla: string): string {
   const mapa: Record<string, string> = {
     facturas: "Factura",

@@ -26,8 +26,8 @@ export async function createProveedor(raw: unknown): Promise<ActionResult> {
   const parsed = validate(proveedorSchema, raw);
   if (!parsed.ok) return parsed;
 
-  // Deduplicación en vuelo: si el mismo proveedor llega por un doble clic,
-  // la segunda petición espera el resultado de la primera en vez de insertar.
+  // In-flight deduplication: if the same supplier arrives from a double click,
+  // the second request waits for the first result instead of inserting.
   const key = `create:proveedores:${JSON.stringify(parsed.data)}`;
 
   return runOnce<ActionResult>(key, async () => {

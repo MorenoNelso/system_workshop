@@ -40,7 +40,7 @@ async function cleanupDirectInvoice(
 }
 
 /* ------------------------------------------------------------------ */
-/* Formas de los datos que consumen los componentes                    */
+/* Data shapes consumed by the components                              */
 /* ------------------------------------------------------------------ */
 
 export interface MonedaRef {
@@ -129,13 +129,13 @@ export interface FacturaDetail extends FacturaRow {
   repuestos: RepuestoDetalle[];
   mano_obra: ManoObraDetalle[];
   pagos: PagoRow[] | null;
-  /** Cobrado acumulado convertido a la moneda de la factura. */
+  /** Accumulated collected amount converted to the invoice currency. */
   cobrado: number;
-  /** Saldo pendiente en la moneda de la factura (0 si pagada). */
+  /** Pending balance in the invoice currency (0 if paid). */
   saldo_pendiente: number;
 }
 
-/** Lista las facturas con datos del cliente, orden y moneda. */
+/** Lists invoices with client, order and currency data. */
 export async function listFacturas(): Promise<FacturaRow[]> {
   const supabase = await db();
   const { data } = await supabase
@@ -148,8 +148,8 @@ export async function listFacturas(): Promise<FacturaRow[]> {
 }
 
 /**
- * Órdenes cerradas (terminadas o entregadas) que todavía no tienen factura.
- * Devuelve además los subtotales por moneda para el preview del modal.
+ * Closed orders (finished or delivered) that do not have an invoice yet.
+ * Also returns the subtotals per currency for the modal preview.
  */
 export async function listOrdenesFacturables(): Promise<OrdenFacturable[]> {
   const supabase = await db();
@@ -162,12 +162,12 @@ export async function listOrdenesFacturables(): Promise<OrdenFacturable[]> {
     .in("estado", ESTADOS_FACTURABLES)
     .order("fecha_ingreso", { ascending: false });
 
-  // Solo cuentan facturas activas: una orden anulada vuelve a facturable.
+  // Only active invoices count: a voided order becomes billable again.
   const facturables = (ordenes ?? []).filter(
     (o) => !ordenYaTieneFactura(o.factura),
   );
 
-  // Batch: 2 queries en vez de 2N
+  // Batch: 2 queries instead of 2N
   const ordenIds = facturables.map((o) => o.id);
 
   const [repData, moData] = await Promise.all([
@@ -185,7 +185,7 @@ export async function listOrdenesFacturables(): Promise<OrdenFacturable[]> {
       : { data: [] as Record<string, unknown>[] },
   ]);
 
-  // Indexar por orden_id
+  // Index by orden_id
   const repMap: Record<string, { cantidad: number; precio: number; moneda_id: string }[]> = {};
   for (const r of repData.data ?? []) {
     const oid = r.orden_id as string;
@@ -246,9 +246,9 @@ export async function getFacturaById(id: string): Promise<FacturaDetail | null> 
 
   const f = factura as unknown as FacturaDetail;
 
-  // Lectura plana + resolución por lotes (NO joins embebidos): los joins
-  // fallan en silencio (data null) si falta un FK o el RLS de la tabla
-  // referenciada bloquea, dejando tablas vacías aunque haya filas.
+  // Flat read + batch resolution (NO embedded joins): joins
+  // fail silently (data null) if an FK is missing or the RLS of the
+  // referenced table blocks, leaving empty tables even when rows exist.
   type RepFlat = {
     id: string; repuesto_id: string; cantidad: number;
     precio_unitario_aplicado: number; precio_costo_aplicado: number | null;
@@ -338,7 +338,7 @@ export async function getFacturaById(id: string): Promise<FacturaDetail | null> 
       : null,
   }));
 
-  // Resolver nombres de ayudantes (no se puede hacer JOIN a la misma tabla dos veces)
+  // Resolve assistant names (cannot JOIN the same table twice)
   const mano_obra: ManoObraDetalle[] = allMoRaw.map((m) => ({
     id: m.id,
     descripcion: m.descripcion,
@@ -352,9 +352,9 @@ export async function getFacturaById(id: string): Promise<FacturaDetail | null> 
     ayudante: m.ayudante_id ? { nombre: empMap[m.ayudante_id] ?? null } : null,
   }));
 
-  // Cobrado acumulado y saldo en la moneda de la factura (para abonos).
-  // Si algún pago no convierte (sin tasa), se ignora en el cobrado: el saldo
-  // mostrado puede quedar alto, nunca bajo (no se regala plata).
+  // Accumulated collected and balance in the invoice currency (for installments).
+  // If a payment does not convert (no rate), it is ignored in collected: the
+  // displayed balance may stay high, never low (no money is given away).
   let cobrado = 0;
   try {
     const tasasDetalle = await getTasasVigentes(supabase);
@@ -382,12 +382,12 @@ export async function getFacturaById(id: string): Promise<FacturaDetail | null> 
 }
 
 /**
- * Genera una factura a partir de una orden cerrada (terminada/entregada).
- * Solo `administrador` (RLS también lo exige).
+ * Generates an invoice from a closed order (finished/delivered).
+ * Only `administrador` (RLS also enforces it).
  *
- * - Convierte los montos de cada moneda a la moneda elegida con la tasa vigente.
- * - Guarda `total` y `tasa_aplicada` como SNAPSHOT: nunca se recalculan después.
- * - `numero_consecutivo` lo genera la BD (serial).
+ * - Converts each currency's amounts to the chosen currency with the current rate.
+ * - Saves `total` and `tasa_aplicada` as a SNAPSHOT: never recalculated later.
+ * - `numero_consecutivo` is generated by the DB (serial).
  */
 export async function createFactura(raw: unknown): Promise<ActionResult> {
   const user = await requireRole("administrador", "colaborador");
@@ -465,8 +465,8 @@ export async function createFactura(raw: unknown): Promise<ActionResult> {
     total += conv;
   }
 
-  // Snapshot de la tasa aplicada: solo si todos los montos vienen de una
-  // misma moneda distinta a la de la factura.
+  // Snapshot of the applied rate: only if all amounts come from a
+  // single currency different from the invoice's.
   const monedasOrigen = [...new Set(lineas.map((l) => l.moneda_id))];
   let tasaAplicada: number | null = null;
   if (monedasOrigen.length === 1 && monedasOrigen[0] !== moneda_id) {
@@ -491,8 +491,8 @@ export async function createFactura(raw: unknown): Promise<ActionResult> {
       .single();
 
   if (insErr) {
-    // 23505 = unique violation: el índice `idx_facturas_orden_unica` ya
-    // impidió una segunda factura para la misma orden (carrera entre tabs).
+    // 23505 = unique violation: the `idx_facturas_orden_unica` index already
+    // prevented a second invoice for the same order (race between tabs).
     if (esErrorFacturaDuplicada(insErr)) {
       return {
         ok: false,
@@ -513,13 +513,13 @@ export async function createFactura(raw: unknown): Promise<ActionResult> {
 }
 
 /**
- * Crea una factura directa (venta rápida) SIN orden de servicio.
- * Solo `administrador`. Para trabajos pequeños (cambio de aceite, bujía, etc.)
- * donde no se necesita el flujo completo de orden.
+ * Creates a direct invoice (quick sale) WITHOUT a service order.
+ * Only `administrador`. For small jobs (oil change, spark plug, etc.)
+ * where the full order flow is not needed.
  *
- * - Descuenta stock de repuestos y registra movimientos de inventario.
- * - Convierte todos los montos a la moneda elegida con la tasa vigente.
- * - Guarda total y tasa_aplicada como SNAPSHOT.
+ * - Deducts part stock and records inventory movements.
+ * - Converts all amounts to the chosen currency with the current rate.
+ * - Saves total and tasa_aplicada as a SNAPSHOT.
  */
 export async function createFacturaDirecta(raw: unknown): Promise<ActionResult> {
   const user = await requireRole("administrador", "colaborador");
@@ -617,13 +617,13 @@ export async function createFacturaDirecta(raw: unknown): Promise<ActionResult> 
   }
 
   for (const s of servicios) {
-    // El % del formulario manda (modo "%" del selector); si viene vacío se
-    // hereda el del empleado, igual que en agregarManoObraAOrden.
+    // The form's % takes precedence ("%" mode of the selector); if empty, it
+    // inherits the employee's, same as in agregarManoObraAOrden.
     const porcentajeComision = s.porcentaje_comision_aplicado ?? (s.empleado_id
       ? (empleadosMap.get(s.empleado_id)?.porcentaje_comision ?? null)
       : null);
 
-    // Fuente única del cálculo (lib/comisiones.ts): fijo gana sobre %.
+    // Single source of the calculation (lib/comisiones.ts): fixed wins over %.
     const comisionCalculada = calcularComision(s.monto, porcentajeComision, s.monto_a_pagar ?? null);
 
     lineas.push({ moneda_id: s.moneda_id, amount: s.monto });
@@ -732,10 +732,10 @@ export async function createFacturaDirecta(raw: unknown): Promise<ActionResult> 
 }
 
 /**
- * Registra un pago o abono (cuota) de una factura. El taller fía: el monto
- * puede cubrir solo parte del total. No hay mínimo por abono (se acuerda
- * verbal), pero debe ser mayor a 0 y no superar el saldo pendiente.
- * - Cubre el saldo → `pagada`. - Si no → `cuotas` ("En cuotas").
+ * Registers a payment or installment of an invoice. The workshop extends credit:
+ * the amount may cover only part of the total. There is no minimum per installment
+ * (agreed verbally), but it must be greater than 0 and not exceed the pending balance.
+ * - Covers the balance → `pagada`. - Otherwise → `cuotas` ("In installments").
  */
 export async function registrarPago(raw: unknown): Promise<ActionResult> {
   const user = await requireRole("administrador", "colaborador");
@@ -794,7 +794,7 @@ export async function registrarPago(raw: unknown): Promise<ActionResult> {
   }
   const saldo = Number(factura.total) - cobradoPrevio;
   if (saldo <= EPS_COBRO) {
-    // Inconsistencia defensiva: ya está cubierta pero el estado no es pagada.
+    // Defensive inconsistency: already covered but the status is not paid.
     await supabase.from("facturas").update({ estado_pago: "pagada" }).eq("id", factura_id);
     return { ok: false, error: "Esta factura ya está pagada." };
   }
@@ -830,7 +830,7 @@ export async function registrarPago(raw: unknown): Promise<ActionResult> {
     return { ok: false, error: friendlyDbError("registrar el pago") };
   }
 
-  // Fuente única del nuevo estado (lib/facturas-utils.ts).
+  // Single source of the new status (lib/facturas-utils.ts).
   const resultado = aplicarAbono(Number(factura.total), cobradoPrevio, pagoConvertido);
 
   const { error: upErr } = await supabase
@@ -847,17 +847,17 @@ export async function registrarPago(raw: unknown): Promise<ActionResult> {
 }
 
 /**
- * Anula una factura pendiente o pagada. Solo `administrador` puede anular.
- * - Pendiente: anula directo (con confirmación en UI).
- * - Pagada: exige `motivo` obligatorio, reversa los pagos asociados y
- *   devuelve stock solo si es venta directa. La factura queda como
- *   `anulada` (no se borra: queda el rastro en auditoría). El dinero en
- *   efectivo se devuelve a mano en el taller.
+ * Voids a pending or paid invoice. Only `administrador` can void.
+ * - Pending: void directly (with confirmation in the UI).
+ * - Paid: requires a mandatory `motivo`, reverses associated payments and
+ *   returns stock only if it is a direct sale. The invoice is kept as
+ *   `anulada` (not deleted: the audit trail remains). Cash is refunded
+ *   manually at the workshop.
  *
- * Todo ocurre dentro del RPC transaccional `anular_factura_atomica`
- * (ver supabase/migrations/20260929_colaborador_facturacion.sql): si algo
- * falla, NADA se aplica (rollback automático). Por eso aquí no hay
- * try/catch sobre el insert de auditoría: va dentro de la transacción.
+ * Everything happens inside the transactional RPC `anular_factura_atomica`
+ * (see supabase/migrations/20260929_colaborador_facturacion.sql): if anything
+ * fails, NOTHING is applied (automatic rollback). That is why there is no
+ * try/catch around the audit insert here: it runs inside the transaction.
  */
 export async function anularFactura(id: string, motivo?: string): Promise<ActionResult> {
   const user = await requireRole("administrador");

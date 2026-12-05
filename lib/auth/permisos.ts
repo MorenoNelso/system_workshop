@@ -1,11 +1,11 @@
 import { getCurrentUser } from "@/lib/auth/session";
 
 /**
- * Verifica si el usuario actual puede eliminar registros de un módulo.
- * Solo el administrador puede eliminar registros.
+ * Checks whether the current user can delete records in a module.
+ * Only the administrator can delete records.
  *
- * @param modulo Nombre del módulo (ej: "clientes", "motos", "ordenes")
- * @returns true si tiene permiso, false si no
+ * @param modulo Module name (e.g. "clientes", "motos", "ordenes")
+ * @returns true if allowed, false otherwise
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function puedeEliminar(_modulo: string): Promise<boolean> {
@@ -15,8 +15,8 @@ export async function puedeEliminar(_modulo: string): Promise<boolean> {
 }
 
 /**
- * Lanza error si el usuario no tiene permiso para eliminar en un módulo.
- * Usar en server actions antes de ejecutar la eliminación.
+ * Throws if the user lacks permission to delete in a module.
+ * Use in server actions before performing the deletion.
  */
 export async function requireEliminar(modulo: string): Promise<void> {
   const allowed = await puedeEliminar(modulo);

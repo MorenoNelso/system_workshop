@@ -30,7 +30,7 @@ export interface ListaAuditoria {
   total: number;
   pagina: number;
   totalPaginas: number;
-  /** Nombres resueltos para no mostrar UUIDs crudos en el detalle. */
+  /** Resolved names to avoid showing raw UUIDs in the detail. */
   nombres: {
     clientes: Record<string, string>;
     facturas: Record<string, number>;
@@ -38,7 +38,7 @@ export interface ListaAuditoria {
   };
 }
 
-/** Lista los registros de auditoría con filtros y paginación. Solo admin. */
+/** Lists audit records with filters and pagination. Admin only. */
 export async function listLogs(
   filtros: AuditoriaFiltros = {},
 ): Promise<ListaAuditoria> {
@@ -104,8 +104,8 @@ export async function listLogs(
     fecha: l.fecha,
   }));
 
-  // Resolver nombres en lote para no mostrar UUIDs (best-effort: si falla,
-  // el detalle usa textos genéricos en vez de romper el listado).
+  // Resolve names in batch to avoid showing UUIDs (best-effort: on failure,
+  // the detail falls back to generic text instead of breaking the listing).
   const recoger = (clave: string): string[] => {
     const ids = new Set<string>();
     for (const l of filas) {
@@ -138,7 +138,7 @@ export async function listLogs(
     for (const f of fac ?? []) nombres.facturas[f.id] = f.numero_consecutivo;
     for (const m of mon ?? []) nombres.monedas[m.id] = m.simbolo;
   } catch {
-    // Sin nombres: describirCambio usa textos genéricos. No bloquear el listado.
+    // No names: describirCambio uses generic text. Do not block the listing.
   }
 
   return { logs, total, pagina, totalPaginas, nombres };

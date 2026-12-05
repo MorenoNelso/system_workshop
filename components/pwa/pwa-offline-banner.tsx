@@ -20,8 +20,8 @@ function getServerSnapshot() {
 }
 
 /**
- * Muestra un banner cuando no hay conexión a internet.
- * El registro del service worker lo maneja SerwistProvider.
+ * Shows a banner when there is no internet connection.
+ * Service worker registration is handled by SerwistProvider.
  */
 export function PwaOfflineBanner() {
   const isOnline = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);

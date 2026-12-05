@@ -28,7 +28,7 @@ export async function createCliente(raw: unknown): Promise<ActionResult> {
 
   const supabase = await db();
 
-  // Prevenir duplicados: buscar cliente con mismo nombre y teléfono (case-insensitive)
+  // Prevent duplicates: find a client with the same name and phone (case-insensitive)
   const { data: candidates } = await supabase
     .from("clientes")
     .select("id, nombre, telefono")
@@ -44,7 +44,7 @@ export async function createCliente(raw: unknown): Promise<ActionResult> {
   );
 
   if (match) {
-    // Ya existe — retornar el existente (idempotente)
+    // Already exists — return the existing one (idempotent)
     const { data } = await supabase
       .from("clientes")
       .select("*")

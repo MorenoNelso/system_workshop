@@ -32,12 +32,12 @@ function isNetworkAuthError(error: unknown): boolean {
 }
 
 /**
- * Estado de autenticación sin consultar la DB:
- * - "anon": sin sesión.
- * - "mfa_pending": sesión débil (login con contraseña OK, falta el paso 2FA).
- * - "authed": sesión completa.
+ * Authentication state without querying the DB:
+ * - "anon": no session.
+ * - "mfa_pending": weak session (password login OK, 2FA step missing).
+ * - "authed": complete session.
  *
- * En offline, si hay cookies de sesión válidas, devuelve "authed".
+ * Offline, if there are valid session cookies, returns "authed".
  */
 export async function getAuthState(): Promise<AuthState> {
   const supabase = await createClient();
@@ -72,9 +72,9 @@ export async function getAuthState(): Promise<AuthState> {
 }
 
 /**
- * Intenta extraer datos del usuario del JWT en las cookies de sesión.
- * Útil cuando Supabase es inalcanzable (offline). Solo Extrae datos
- * básicos; NO valida el token (eso lo hace Supabase online).
+ * Tries to extract user data from the JWT in the session cookies.
+ * Useful when Supabase is unreachable (offline). Only extracts basic
+ * data; does NOT validate the token (Supabase does that online).
  */
 async function getUserFromCookies(): Promise<SessionUser | null> {
   try {
@@ -87,7 +87,7 @@ async function getUserFromCookies(): Promise<SessionUser | null> {
       );
     if (!authCookie) return null;
 
-    // El valor puede ser un JWT directo o un JSON array con tokens
+    // The value may be a direct JWT or a JSON array with tokens
     let token = authCookie.value;
     try {
       const parsed = JSON.parse(token);
@@ -95,7 +95,7 @@ async function getUserFromCookies(): Promise<SessionUser | null> {
         token = parsed[0].value ?? parsed[0];
       }
     } catch {
-      // ya es un JWT directo
+      // already a direct JWT
     }
 
     // Decode the JWT payload without signature verification: this only runs
@@ -105,7 +105,7 @@ async function getUserFromCookies(): Promise<SessionUser | null> {
     const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
     const payload = JSON.parse(atob(base64));
 
-    // Los claims estándar de Supabase Auth
+    // Standard Supabase Auth claims
     const sub = payload.sub as string | undefined;
     const email = payload.email as string | undefined;
     const exp = payload.exp as number | undefined;
@@ -126,11 +126,11 @@ async function getUserFromCookies(): Promise<SessionUser | null> {
 }
 
 /**
- * Devuelve el usuario autenticado con su rol leído de `public.usuarios`,
- * o `null` si no hay sesión (o si falta completar el 2FA). Memoizado con
- * `cache()` para reutilizar el resultado durante un mismo render.
+ * Returns the authenticated user with their role read from `public.usuarios`,
+ * or `null` if there is no session (or 2FA is not completed). Memoized with
+ * `cache()` to reuse the result during a single render.
  *
- * Uso: en Server Components, layouts y server actions. Nunca desde el cliente.
+ * Use: in Server Components, layouts, and server actions. Never from the client.
  */
 export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const supabase = await createClient();
@@ -146,20 +146,20 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     }
     user = authUser;
   } catch (err) {
-    // Error de red: intentar leer usuario de las cookies JWT
+    // Network error: try to read the user from the JWT cookies
     Sentry.captureException(err, { extra: { source: "getUser" } });
     return getUserFromCookies();
   }
 
   if (!user) return null;
 
-  // Sesión débil (2FA pendiente): no cuenta como autenticado.
+  // Weak session (2FA pending): does not count as authenticated.
   try {
     const { data: aal } =
       await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (aal?.currentLevel === "aal1" && aal?.nextLevel === "aal2") return null;
   } catch {
-    // Offline: no podemos verificar MFA, asumir OK
+    // Offline: cannot verify MFA, assume OK
   }
 
   const { data, error } = await supabase
@@ -169,7 +169,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     .maybeSingle();
 
   if (error || !data || !data.activo) {
-    // Si es error de red (no RLS/DB), intentar cookies
+    // If it is a network error (not RLS/DB), try cookies
     if (error?.message?.includes("fetch") || error?.code === "PGRST301" || !error?.code) {
       return getUserFromCookies();
     }
@@ -183,7 +183,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     try {
       await supabase.auth.signOut();
     } catch {
-      // Offline: no se puede cerrar sesión
+      // Offline: cannot sign out
     }
     return null;
   }
@@ -199,8 +199,8 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
 });
 
 /**
- * Exige sesión activa. Si no hay usuario, redirige a `/login`.
- * Uso en layouts / pages protegidos.
+ * Requires an active session. If there is no user, redirects to `/login`.
+ * Use in protected layouts / pages.
  */
 export async function requireUser(): Promise<SessionUser> {
   const user = await getCurrentUser();
@@ -209,8 +209,8 @@ export async function requireUser(): Promise<SessionUser> {
 }
 
 /**
- * Exige que el usuario autenticado tenga alguno de los roles indicados.
- * Si no cumple, redirige al home. RLS es la última línea de defensa.
+ * Requires the authenticated user to have one of the listed roles.
+ * If not, redirects home. RLS is the last line of defense.
  */
 export async function requireRole(
   ...roles: [Rol, ...Rol[]]

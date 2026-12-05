@@ -5,11 +5,11 @@ import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "@/types/database.types";
 
 /**
- * Cliente Supabase para uso en Componentes Cliente ("use client").
+ * Supabase client for use in Client Components ("use client").
  *
- * Usa la clave anon pública y la protección real la da RLS del lado de la DB.
- * Preferir siempre server actions / server components; este cliente se deja
- * disponible para casos puntuales (por ejemplo, suscripciones realtime).
+ * Uses the public anon key and the real protection is provided by DB-side RLS.
+ * Always prefer server actions / server components; this client is kept
+ * available for specific cases (for example, realtime subscriptions).
  */
 export function createClient() {
   return createBrowserClient<Database>(

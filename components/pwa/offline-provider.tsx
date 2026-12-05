@@ -22,13 +22,13 @@ import { createEmpleado } from "@/lib/actions/empleados";
 import { OfflineQueue } from "./offline-queue";
 
 /**
- * Inicializa los handlers de la cola offline y renderiza el
- * componente de UI de la cola. Debe montarse una vez en el
+ * Initializes the offline queue handlers and renders the queue's
+ * UI component. Must be mounted once in the
  * dashboard layout.
  */
 export function OfflineProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
-    // ── Facturación ──
+    // ── Billing ──
     registerActionHandler("createFactura", async (data) => {
       const result = await createFactura(data);
       return result;
@@ -44,7 +44,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
       return result;
     });
 
-    // ── Catálogos ──
+    // ── Catalogs ──
     registerActionHandler("createCliente", async (data) => {
       const result = await createCliente(data);
       return result;
@@ -82,7 +82,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
       return result;
     });
 
-    // ── Órdenes de servicio ──
+    // ── Service orders ──
     registerActionHandler("createOrden", async (data) => {
       const result = await createOrden(data);
       return result;
@@ -116,7 +116,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
       return result;
     });
 
-    // ── Contabilidad ──
+    // ── Accounting ──
     registerActionHandler("createGasto", async (data) => {
       const result = await createGasto(data);
       return result;
@@ -139,7 +139,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
       return result;
     });
 
-    // ── Empleados ──
+    // ── Employees ──
     registerActionHandler("createEmpleado", async (data) => {
       const result = await createEmpleado(data);
       return result;

@@ -1,18 +1,18 @@
 -- ============================================================
--- Migración: eliminar RPCs muertos (nunca los llama la app)
--- Ejecutar en Supabase → SQL Editor (idempotente, se puede re-ejecutar)
+-- Migration: remove dead RPCs (never called by the app)
+-- Run in Supabase → SQL Editor (idempotent, can be re-run)
 -- ============================================================
--- Verificado por grep en lib/, app/ y components/: la única llamada RPC
--- de facturación en uso es `anular_factura_atomica(uuid, text)`.
--- Estas tres funciones quedaron de migraciones viejas y solo estorban
--- en revisiones futuras. NO tocar anular_factura_atomica(uuid, text).
+-- Verified by grep in lib/, app/ and components/: the only billing RPC
+-- call in use is `anular_factura_atomica(uuid, text)`.
+-- These three functions were left over from old migrations and only get in
+-- the way of future reviews. Do NOT touch anular_factura_atomica(uuid, text).
 --
--- Signaturas tomadas de docs/migracion-seguridad-rls.sql (gitignored).
+-- Signatures taken from docs/migracion-seguridad-rls.sql (gitignored).
 
 DROP FUNCTION IF EXISTS public.crear_factura_directa(uuid, uuid, numeric, numeric, jsonb, jsonb, uuid);
 DROP FUNCTION IF EXISTS public.registrar_pago_atomico(uuid, numeric, uuid, text, uuid);
 DROP FUNCTION IF EXISTS public.eliminar_factura_atomica(uuid);
 
--- Verificación (debe devolver 1 sola fila: anular_factura_atomica/2 args):
+-- Verification (should return a single row: anular_factura_atomica/2 args):
 -- SELECT proname, pg_get_function_arguments(oid) FROM pg_proc
 --  WHERE proname LIKE '%factura%' OR proname LIKE '%pago_atomico%';

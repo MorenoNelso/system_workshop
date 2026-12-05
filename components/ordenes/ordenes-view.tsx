@@ -61,9 +61,9 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Motos disponibles en el modal (todas, sin filtrar por cliente)
+  // Motorcycles available in the modal (all, not filtered by client)
   const [motosState, setMotosState] = useState(motos);
-  // Alta rápida de moto desde la orden
+  // Quick motorcycle creation from the order
   const [creandoMoto, setCreandoMoto] = useState(false);
   const [motoMarca, setMotoMarca] = useState("");
   const [motoModelo, setMotoModelo] = useState("");
@@ -128,7 +128,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
     }
     setGuardandoMoto(true);
     setErrorMoto(null);
-    // La moto se crea SIN cliente (el cliente es de la orden, no de la moto).
+    // The motorcycle is created WITHOUT a client (the client belongs to the order, not the motorcycle).
     const res = await executeOrEnqueue("createMoto", {
       marca: motoMarca,
       modelo: motoModelo,
@@ -185,7 +185,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Cabecera */}
+      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-zinc-900">
@@ -208,7 +208,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
         </button>
       </div>
 
-      {/* Barra de filtros y búsqueda */}
+      {/* Filter and search bar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           {ESTADOS.map((e) => (
@@ -238,7 +238,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
         </div>
       </div>
 
-      {/* Listado de Órdenes */}
+      {/* Order listing */}
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-zinc-200 text-sm">
@@ -316,7 +316,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
         </div>
       </div>
 
-      {/* Modal Nueva Orden */}
+      {/* New Order modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 p-4">
           <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
@@ -337,7 +337,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
 
             <form action={handleCreate} className="flex flex-1 flex-col overflow-hidden">
               <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
-                {/* Cliente */}
+                {/* Client */}
                 <div>
                   <label className="text-xs font-medium text-zinc-700">
                     Cliente <span className="text-red-500">*</span>
@@ -356,7 +356,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
                   </select>
                 </div>
 
-                {/* Moto */}
+                {/* Motorcycle */}
                 <div>
                   <label className="text-xs font-medium text-zinc-700">
                     Motocicleta <span className="text-red-500">*</span>
@@ -442,7 +442,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
                   ) : null}
                 </div>
 
-                {/* Mecánico asignado */}
+                {/* Assigned mechanic */}
                 <div>
                   <label className="text-xs font-medium text-zinc-700">
                     Mecánico / Responsable Asignado
@@ -460,7 +460,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
                   </select>
                 </div>
 
-                {/* Estado inicial */}
+                {/* Initial status */}
                 <div>
                   <label className="text-xs font-medium text-zinc-700">Estado inicial</label>
                   <select
@@ -473,7 +473,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
                   </select>
                 </div>
 
-                {/* Diagnóstico */}
+                {/* Diagnosis */}
                 <div>
                   <label className="text-xs font-medium text-zinc-700">Diagnóstico / Motivo de ingreso</label>
                   <textarea
@@ -484,7 +484,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
                   />
                 </div>
 
-                {/* Observaciones */}
+                {/* Observations */}
                 <div>
                   <label className="text-xs font-medium text-zinc-700">Observaciones / Estado al recibir</label>
                   <textarea
@@ -495,7 +495,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
                   />
                 </div>
 
-                {/* Fecha entrega estimada */}
+                {/* Estimated delivery date */}
                 <div>
                   <label className="text-xs font-medium text-zinc-700">Fecha Estimada de Entrega</label>
                   <input
@@ -506,7 +506,7 @@ export function OrdenesView({ initialOrdenes, clientes, motos, empleados, esAdmi
                 </div>
               </div>
 
-              {/* Botones de acción fijos */}
+              {/* Fixed action buttons */}
               <div className="flex items-center justify-end gap-3 border-t border-zinc-200 bg-zinc-50 px-6 py-4">
                 <button
                   type="button"

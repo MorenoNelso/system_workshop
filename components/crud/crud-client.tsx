@@ -20,12 +20,12 @@ function isFieldVisible(
 
 type Row = Record<string, unknown>;
 
-/** Valor crudo para el formulario (sin formato de display). */
+/** Raw value for the form (without display formatting). */
 function valueOf(field: Field, row: Row): unknown {
   return row[field.name];
 }
 
-/** Render del valor de una celda para la tabla. */
+/** Renders a cell value for the table. */
 function cellText(field: Field, row: Row): string {
   if (field.selectLabel) return field.selectLabel(row) ?? "—";
   if (field.get) return String(field.get(row));
@@ -84,8 +84,8 @@ export function CrudClient({ config, rows: initialRows }: Props) {
 
     const formData = new FormData(e.currentTarget);
 
-    // Cerrar el formulario de inmediato (primer clic): la tarea corre en
-    // segundo plano y el usuario puede seguir trabajando.
+    // Close the form immediately (first click): the task runs in the
+    // background and the user can keep working.
     setFormOpen(false);
     setError(null);
     setSuccess(null);
@@ -104,7 +104,7 @@ export function CrudClient({ config, rows: initialRows }: Props) {
     const isCreate = !editing;
 
     if (isCreate) {
-      // UI optimista: inserto fila provisional.
+      // Optimistic UI: insert a provisional row.
       const temp: Row = { __temp: true };
       for (const f of config.fields) temp[f.name] = raw[f.name];
       setRows((prev) => [temp, ...prev]);
@@ -121,7 +121,7 @@ export function CrudClient({ config, rows: initialRows }: Props) {
         setFormOpen(true);
         return;
       }
-      // Reemplazo la fila provisional por la fila real devuelta por la DB.
+      // Replace the provisional row with the real row returned by the DB.
       const saved = (res as { ok: true; data?: Row }).data;
       if (saved) {
         setRows((prev) => prev.map((r) => (r === temp ? saved : r)));
@@ -245,7 +245,7 @@ export function CrudClient({ config, rows: initialRows }: Props) {
         </div>
       ) : null}
 
-      {/* Tabla con skeleton mientras carga */}
+      {/* Table with skeleton while loading */}
       <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-sm">
         <table className="min-w-full divide-y divide-zinc-200 text-sm">
           <thead className="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
@@ -324,7 +324,7 @@ export function CrudClient({ config, rows: initialRows }: Props) {
         </table>
       </div>
 
-      {/* Modal de formulario */}
+      {/* Form modal */}
       {formOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 p-4">
           <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
@@ -351,7 +351,7 @@ export function CrudClient({ config, rows: initialRows }: Props) {
                   ))}
               </div>
 
-              {/* Botones de acción en posición fija (abajo a la derecha) */}
+              {/* Action buttons in a fixed position (bottom right) */}
               <div className="flex items-center justify-end gap-3 border-t border-zinc-200 bg-zinc-50 px-6 py-4">
                 <button
                   type="button"
@@ -373,7 +373,7 @@ export function CrudClient({ config, rows: initialRows }: Props) {
         </div>
       ) : null}
 
-      {/* Modal de confirmación de borrado (centrado) */}
+      {/* Delete confirmation modal (centered) */}
       {confirmDelete ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 p-4"

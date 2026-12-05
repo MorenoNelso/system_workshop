@@ -25,7 +25,7 @@ const securityHeaders = [
   },
   {
     key: "Permissions-Policy",
-    // Sin browsing-topics: Chrome eliminó esa directiva y su parseo falla.
+    // Without browsing-topics: Chrome removed that directive and its parsing fails.
     value: "camera=(), microphone=(), geolocation=()",
   },
   ...(!isDev

@@ -6,16 +6,16 @@ import { logout } from "@/lib/actions/auth";
 import { requireUser } from "@/lib/auth/session";
 import { getConfiguracion } from "@/lib/actions/config";
 
-// Cache Components: el layout lee cookies (sesión), se opta out de la
-// validación de render estático y bloquea en el servidor (navegación segura).
+// Cache Components: the layout reads cookies (session), opts out of static
+// render validation, and blocks on the server (safe navigation).
 export const instant = false;
 
 /**
- * Layout de todas las rutas autenticadas del taller.
+ * Layout for all authenticated workshop routes.
  *
- * Ejecuta `requireUser()` para asegurar sesión válida y rol en `usuarios`.
- * El proxy raíz (`proxy.ts`) ya redirige al no autenticado, este check es
- * la segunda barrera (defense-in-depth) y trae los datos del usuario.
+ * Runs `requireUser()` to ensure a valid session and role in `usuarios`.
+ * The root proxy (`proxy.ts`) already redirects unauthenticated users; this check is
+ * the second barrier (defense-in-depth) and loads the user data.
  */
 export default async function DashboardLayout({
   children,
@@ -26,7 +26,7 @@ export default async function DashboardLayout({
   try {
     config = await getConfiguracion();
   } catch {
-    // Fallback offline: configuración por defecto
+    // Offline fallback: default configuration
     config = {
       nombre_taller: "Pacho Motos",
       logo_url: null,

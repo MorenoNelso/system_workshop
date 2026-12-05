@@ -1,25 +1,25 @@
 -- ============================================================
--- Migración CANÓNICA (rastread en git): facturación del colaborador
--- Ejecutar en Supabase → SQL Editor (idempotente, se puede re-ejecutar)
+-- CANONICAL migration (tracked in git): collaborator invoicing
+-- Run in Supabase → SQL Editor (idempotent, can be re-run)
 -- ============================================================
--- Contexto: el hardening (migracion-seguridad-rls.sql) dejó INSERT de
--- `facturas`/`pagos` solo-admin. El taller necesita que el colaborador
--- facture y cobre cuando el dueño no está. Este archivo es la fuente de
--- verdad versionada (los SQLs sueltos en docs/ están gitignored).
+-- Context: the hardening (migracion-seguridad-rls.sql) left INSERT on
+-- `facturas`/`pagos` as admin-only. The shop needs the collaborator to
+-- invoice and collect when the owner is away. This file is the versioned
+-- source of truth (the loose SQLs in docs/ are gitignored).
 --
--- Reglas:
--- - Colaborador: INSERT en facturas, pagos y detalle + UPDATE de facturas
---   (para registrar el cobro). NUNCA delete, NUNCA anular.
--- - Anular (pendiente o pagada) y eliminar: solo administrador.
--- - La anulación de pagadas va por RPC atómico `anular_factura_atomica`
---   con motivo obligatorio (abajo).
+-- Rules:
+-- - Collaborator: INSERT on facturas, pagos and detail + UPDATE on facturas
+--   (to register the payment). NEVER delete, NEVER void.
+-- - Void (pending or paid) and delete: admin only.
+-- - Voiding paid invoices goes through the atomic RPC `anular_factura_atomica`
+--   with a mandatory reason (below).
 --
--- NOTA: NO toca el RPC heredado `crear_factura_directa` (la app no lo
--- usa: inserta directo en tablas) ni `registrar_pago_atomico`.
+-- NOTE: does NOT touch the legacy RPC `crear_factura_directa` (the app does
+-- not use it: it inserts directly into tables) nor `registrar_pago_atomico`.
 
 -- ----------------------------------------------------------------
--- 1. INSERT en facturas: admin + colaborador (canónico, reemplaza
---    cualquier versión anterior suelta)
+-- 1. INSERT on facturas: admin + collaborator (canonical, replaces
+--    any previous loose version)
 -- ----------------------------------------------------------------
 DROP POLICY IF EXISTS "facturas_insert_admin_colaborador" ON public.facturas;
 
@@ -28,7 +28,7 @@ CREATE POLICY "facturas_insert_admin_colaborador"
   WITH CHECK (get_user_role() IN ('administrador', 'colaborador'));
 
 -- ----------------------------------------------------------------
--- 2. UPDATE en facturas: admin + colaborador (el cobro actualiza estado)
+-- 2. UPDATE on facturas: admin + collaborator (payment updates the state)
 -- ----------------------------------------------------------------
 DROP POLICY IF EXISTS "facturas_update_admin_colaborador" ON public.facturas;
 
@@ -38,7 +38,7 @@ CREATE POLICY "facturas_update_admin_colaborador"
   WITH CHECK (get_user_role() IN ('administrador', 'colaborador'));
 
 -- ----------------------------------------------------------------
--- 3. INSERT en pagos: admin + colaborador
+-- 3. INSERT on pagos: admin + collaborator
 -- ----------------------------------------------------------------
 DROP POLICY IF EXISTS "pagos_insert_admin_colaborador" ON public.pagos;
 
@@ -47,7 +47,7 @@ CREATE POLICY "pagos_insert_admin_colaborador"
   WITH CHECK (get_user_role() IN ('administrador', 'colaborador'));
 
 -- ----------------------------------------------------------------
--- 4. INSERT en detalle (canónico; ya existían con este mismo alcance)
+-- 4. INSERT on detail (canonical; they already existed with this same scope)
 -- ----------------------------------------------------------------
 DROP POLICY IF EXISTS "factura_det_rep_insert_admin_colaborador" ON public.factura_detalle_repuestos;
 
@@ -62,10 +62,10 @@ CREATE POLICY "factura_det_serv_insert_admin_colaborador"
   WITH CHECK (get_user_role() IN ('administrador', 'colaborador'));
 
 -- ==================================================================
--- 5. RPC ATÓMICO: anular factura pendiente o pagada (solo admin)
---    Todo ocurre en una transacción: reversar pagos → devolver stock
---    (solo venta directa) → marcar anulada → fila de auditoría.
---    Si algo falla, NADA se aplica (rollback automático).
+-- 5. ATOMIC RPC: void a pending or paid invoice (admin only)
+--    Everything happens in one transaction: reverse payments → return stock
+--    (direct sale only) → mark as voided → audit row.
+--    If anything fails, NOTHING is applied (automatic rollback).
 -- ==================================================================
 DROP FUNCTION IF EXISTS public.anular_factura_atomica(uuid);
 DROP FUNCTION IF EXISTS public.anular_factura_atomica(uuid, text);
@@ -84,7 +84,7 @@ DECLARE
   v_numero integer;
   v_total numeric;
 BEGIN
-  -- Solo el administrador (defensa en profundidad: el código TS también lo exige)
+  -- Admin only (defense in depth: the TS code also enforces it)
   IF public.get_user_role() != 'administrador' THEN
     RAISE EXCEPTION 'Solo el administrador puede anular facturas';
   END IF;
@@ -102,24 +102,24 @@ BEGIN
     RAISE EXCEPTION 'Para anular una factura pagada indica el motivo';
   END IF;
 
-  -- 1. Reversar pagos asociados (solo existen si estaba pagada)
+  -- 1. Reverse associated payments (they only exist if it was paid)
   DELETE FROM public.pagos WHERE factura_id = p_factura_id;
 
-  -- 2. Devolver stock SOLO de venta directa. Las facturas desde orden
-  --    tienen factura_detalle_repuestos vacío (el stock se descontó en la
-  --    orden), así que este INSERT no hace nada en ese caso.
+  -- 2. Return stock ONLY for direct sales. Invoices from an order
+  --    have factura_detalle_repuestos empty (stock was deducted in the
+  --    order), so this INSERT does nothing in that case.
   INSERT INTO public.movimientos_inventario (repuesto_id, tipo, cantidad, motivo, usuario_id)
   SELECT repuesto_id, 'entrada', cantidad,
     'Devolución por anulación de factura', auth.uid()
   FROM public.factura_detalle_repuestos WHERE factura_id = p_factura_id;
 
-  -- 3. Marcar anulada (la fila se conserva: la anulación no borra)
+  -- 3. Mark as voided (the row is kept: voiding does not delete)
   UPDATE public.facturas SET estado_pago = 'anulada' WHERE id = p_factura_id;
 
-  -- 4. Auditoría explícita con motivo y si hubo reversión de pago.
-  --    OJO: `registro_id` es NOT NULL en la tabla real (verificado en vivo),
-  --    y `accion` puede estar restringida a insert/update/delete: por eso se
-  --    usa 'update' y el detalle (anulación, reversión, motivo) viaja en
+  -- 4. Explicit audit with reason and whether there was a payment reversal.
+  --    NOTE: `registro_id` is NOT NULL in the real table (verified live),
+  --    and `accion` may be restricted to insert/update/delete: that is why
+  --    'update' is used and the detail (void, reversal, reason) travels in
   --    `datos_nuevos`.
   INSERT INTO public.logs_auditoria (usuario_id, tabla_afectada, registro_id, accion, datos_anteriores, datos_nuevos)
   VALUES (
@@ -144,7 +144,7 @@ END;
 $$;
 
 -- ----------------------------------------------------------------
--- Verificación (correr después de aplicar):
+-- Verification (run after applying):
 -- SELECT policyname FROM pg_policies
 --  WHERE tablename IN ('facturas','pagos','factura_detalle_repuestos','factura_detalle_servicios')
 --  ORDER BY tablename, policyname;

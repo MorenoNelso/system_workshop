@@ -25,7 +25,7 @@ interface EmpleadoCleanData {
   activo: boolean;
 }
 
-/** Convierte null a undefined para compatibilidad con Supabase types */
+/** Converts null to undefined for Supabase types compatibility */
 function cleanEmpleadoData(data: Record<string, unknown>): EmpleadoCleanData {
   return {
     nombre: data.nombre as string,
@@ -51,9 +51,9 @@ export async function listEmpleados() {
 }
 
 /**
- * Vista restringida para colaborador: solo campos operativos (sin salario,
- * documento, vinculación ni moneda). RLS no filtra columnas, así que la
- * restricción se hace aquí en el servidor.
+ * Restricted view for collaborators: operational fields only (no salary,
+ * document, employment type or currency). RLS does not filter columns, so
+ * the restriction is enforced here on the server.
  */
 export async function listEmpleadosPublicos() {
   const supabase = await db();
@@ -73,9 +73,9 @@ export async function listMecanicosActivos() {
     .eq("activo", true)
     .order("nombre");
   if (error) return [];
-  // es_dueno: vinculado a un administrador. Su comisión no es costo
-  // (queda en el taller); el preview y getGanancias lo tratan así.
-  // Nota: con 1 solo admin (modelo del taller) es inequívoco.
+  // es_dueno: linked to an administrator. Their commission is not a cost
+  // (it stays in the workshop); the preview and getGanancias treat it that way.
+  // Note: with a single admin (the workshop model) it is unambiguous.
   return (data ?? []).map((m) => ({
     id: m.id,
     nombre: m.nombre,
@@ -148,7 +148,7 @@ export async function getResumenEmpleados(): Promise<ResumenEmpleado[]> {
   await requireRole("administrador");
   const supabase = await db();
 
-  // Ejecutar las 4 queries en paralelo
+  // Run the 4 queries in parallel
   const [{ data: moOrdenes }, { data: moDirecta }, { data: moAyudantes }, { data: monedas }] =
     await Promise.all([
       supabase
@@ -167,7 +167,7 @@ export async function getResumenEmpleados(): Promise<ResumenEmpleado[]> {
   if (!monedaBase) return [];
   const tasas = await getTasasVigentes(supabase);
 
-  // Construir mapa de resumen (todo convertido a la moneda base)
+  // Build the summary map (everything converted to the base currency)
   const resumen: Record<string, { total: number; trabajos: number }> = {};
 
   function agregar(
@@ -194,7 +194,7 @@ export async function getResumenEmpleados(): Promise<ResumenEmpleado[]> {
     agregar(item.ayudante_id, item.ayudante_monto, item.moneda_id);
   }
 
-  // Obtener nombres de empleados
+  // Get employee names
   const ids = Object.keys(resumen);
   if (ids.length === 0) return [];
 

@@ -17,7 +17,7 @@ interface EmpleadoLite {
   id: string;
   nombre: string;
   porcentaje_comision: number | null;
-  /** Vinculado a un administrador: su comisión queda en el taller. */
+  /** Linked to an administrator: his commission stays in the workshop. */
   es_dueno?: boolean;
 }
 
@@ -77,7 +77,7 @@ interface Props {
   repuestosDisponibles: RepuestoDisponible[];
   mecanicos: EmpleadoLite[];
   monedas: MonedaLite[];
-  /** Quitar líneas de mano de obra: solo admin (el servidor también lo exige). */
+  /** Remove labor lines: admin only (the server also enforces it). */
   esAdmin?: boolean;
 }
 
@@ -93,21 +93,21 @@ export function OrdenDetalleView({
   const [cambiandoEstado, setCambiandoEstado] = useState(false);
   const [errorEstado, setErrorEstado] = useState<string | null>(null);
 
-  // Form states Repuesto
+  // Spare part form states
   const [modalRepuesto, setModalRepuesto] = useState(false);
   const [repuestoSeleccionadoId, setRepuestoSeleccionadoId] = useState("");
   const [cantidadRepuesto, setCantidadRepuesto] = useState(1);
   const [guardandoRepuesto, setGuardandoRepuesto] = useState(false);
   const [errorRepuesto, setErrorRepuesto] = useState<string | null>(null);
 
-  // Form states Mano de Obra
+  // Labor form states
   const [modalManoObra, setModalManoObra] = useState(false);
   const [mecanicoId, setMecanicoId] = useState(orden.empleado_asignado_id || "");
   const [descripcionMO, setDescripcionMO] = useState("");
   const [montoMO, setMontoMO] = useState<number | string>("");
   const [monedaMOId, setMonedaMOId] = useState(monedas[0]?.id || "");
-  // Un solo modo de pago (antes había 2 campos opcionales que se pisaban
-  // y permitían guardar 0% sin darse cuenta).
+  // A single payment mode (previously there were 2 optional fields that overwrote
+  // each other and allowed saving 0% unnoticed).
   const [modoPagoMO, setModoPagoMO] = useState<"porcentaje" | "fijo">("porcentaje");
   const [comisionMO, setComisionMO] = useState<number | string>("");
   const [montoAPagarMO, setMontoAPagarMO] = useState<number | string>("");
@@ -115,19 +115,19 @@ export function OrdenDetalleView({
   const [ayudanteMonto, setAyudanteMonto] = useState<number | string>("");
   const [guardandoMO, setGuardandoMO] = useState(false);
   const [errorMO, setErrorMO] = useState<string | null>(null);
-  // Clave de idempotencia: se genera al ABRIR el modal (no al enviar), así
-  // todos los reintentos del mismo formulario comparten la misma fila.
+  // Idempotency key: generated when OPENING the modal (not when submitting), so
+  // all retries of the same form share the same row.
   const [claveFilaMO, setClaveFilaMO] = useState(() => crypto.randomUUID());
   const [claveFilaRep, setClaveFilaRep] = useState(() => crypto.randomUUID());
-  // Aviso de "quedó en cola offline" (se muestra fuera del modal, que se cierra)
+  // "Queued offline" notice (shown outside the modal, which closes)
   const [avisoPendiente, setAvisoPendiente] = useState<string | null>(null);
-  // Guard contra doble envío (doble tap / Enter): el state no frena
-  // dos submits en el mismo tick, el ref sí.
+  // Guard against double submit (double tap / Enter): state does not stop
+  // two submits in the same tick, the ref does.
   const enviandoRepuestoRef = useRef(false);
   const enviandoMORef = useRef(false);
   const enviandoVariosRef = useRef(false);
 
-  // Cuando cambia el mecánico seleccionado, sugerir su % y volver al modo %
+  // When the selected mechanic changes, suggest their % and switch back to % mode
   const handleMecanicoChange = (id: string) => {
     setMecanicoId(id);
     const mec = mecanicos.find((m) => m.id === id);
@@ -142,7 +142,7 @@ export function OrdenDetalleView({
 
   const repuestoObj = repuestosDisponibles.find((r) => r.id === repuestoSeleccionadoId);
 
-  // Cambiar estado de la orden
+  // Change order status
   async function handleCambioEstado(nuevoEstado: "recibido" | "en_proceso" | "terminado" | "entregado") {
     if (enviandoVariosRef.current) return;
     enviandoVariosRef.current = true;
@@ -163,7 +163,7 @@ export function OrdenDetalleView({
     }
   }
 
-  // Agregar Repuesto
+  // Add spare part
   async function handleAgregarRepuesto(e: React.FormEvent) {
     e.preventDefault();
     if (enviandoRepuestoRef.current) return;
@@ -182,7 +182,7 @@ export function OrdenDetalleView({
     setGuardandoRepuesto(false);
     enviandoRepuestoRef.current = false;
     if ("offline" in res && res.offline) {
-      // Se cierra el modal para que no se reintente y duplique al sincronizar
+      // The modal is closed so it is not retried and duplicated on sync
       setModalRepuesto(false);
       setRepuestoSeleccionadoId("");
       setCantidadRepuesto(1);
@@ -202,7 +202,7 @@ export function OrdenDetalleView({
     router.refresh();
   }
 
-  // Eliminar Repuesto (restaura stock)
+  // Delete spare part (restores stock)
   async function handleEliminarRepuesto(detalleId: string, nombreRep: string | undefined) {
     if (!confirm(`¿Eliminar '${nombreRep}' de la orden? El stock será devuelto automáticamente al inventario.`)) {
       return;
@@ -222,7 +222,7 @@ export function OrdenDetalleView({
     router.refresh();
   }
 
-  // Agregar Mano de Obra (un solo modo de pago: % o monto fijo)
+  // Add labor (a single payment mode: % or fixed amount)
   async function handleAgregarManoObra(e: React.FormEvent) {
     e.preventDefault();
     if (enviandoMORef.current) return;
@@ -263,7 +263,7 @@ export function OrdenDetalleView({
     setGuardandoMO(false);
     enviandoMORef.current = false;
     if ("offline" in res && res.offline) {
-      // Se cierra el modal para que no se reintente y duplique al sincronizar
+      // The modal is closed so it is not retried and duplicated on sync
       setModalManoObra(false);
       setDescripcionMO("");
       setMontoMO("");
@@ -293,7 +293,7 @@ export function OrdenDetalleView({
     router.refresh();
   }
 
-  // Eliminar Mano de Obra
+  // Delete labor
   async function handleEliminarManoObra(detalleId: string) {
     if (!confirm("¿Eliminar este ítem de mano de obra?")) return;
     if (enviandoVariosRef.current) return;
@@ -311,7 +311,7 @@ export function OrdenDetalleView({
     router.refresh();
   }
 
-  // Cálculos de totales
+  // Total calculations
   const totalRepuestos = (orden.repuestos || []).reduce(
     (acc: number, item: RepuestoDetalleOrden) =>
       acc + item.cantidad * Number(item.precio_unitario_aplicado),
@@ -333,7 +333,7 @@ export function OrdenDetalleView({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Botón Volver y Cabecera */}
+      {/* Back button and Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Link
@@ -355,7 +355,7 @@ export function OrdenDetalleView({
           </div>
         </div>
 
-        {/* Selector de Estado */}
+        {/* Status selector */}
         <div className="flex flex-col items-end gap-1.5">
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-zinc-500">Estado:</span>
@@ -377,9 +377,9 @@ export function OrdenDetalleView({
         </div>
       </div>
 
-      {/* Grid de Información de Cliente, Moto y Diagnóstico */}
+      {/* Client, Motorcycle and Diagnosis info grid */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {/* Cliente */}
+        {/* Client */}
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Cliente</h3>
@@ -396,7 +396,7 @@ export function OrdenDetalleView({
           </div>
         </div>
 
-        {/* Motocicleta */}
+        {/* Motorcycle */}
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Motocicleta</h3>
@@ -408,7 +408,7 @@ export function OrdenDetalleView({
           </div>
         </div>
 
-        {/* Diagnóstico */}
+        {/* Diagnosis */}
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Diagnóstico</h3>
@@ -424,7 +424,7 @@ export function OrdenDetalleView({
         </div>
       </div>
 
-      {/* SECCIÓN 1: REPUESTOS UTILIZADOS (Snapshot & Stock Descontado) */}
+      {/* SECTION 1: SPARE PARTS USED (Snapshot & Discounted Stock) */}
       <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <div>
@@ -454,7 +454,7 @@ export function OrdenDetalleView({
           </div>
         )}
 
-        {/* Tabla de Repuestos */}
+        {/* Spare parts table */}
         <div className="overflow-x-auto rounded-xl border border-zinc-100">
           <table className="min-w-full divide-y divide-zinc-200 text-sm">
             <thead className="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
@@ -519,7 +519,7 @@ export function OrdenDetalleView({
         </div>
       </div>
 
-      {/* SECCIÓN 2: MANO DE OBRA (Snapshot & Cálculo de Comisión) */}
+      {/* SECTION 2: LABOR (Snapshot & Commission Calculation) */}
       <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <div>
@@ -549,7 +549,7 @@ export function OrdenDetalleView({
           </div>
         )}
 
-        {/* Tabla de Mano de Obra */}
+        {/* Labor table */}
         <div className="overflow-x-auto rounded-xl border border-zinc-100">
           <table className="min-w-full divide-y divide-zinc-200 text-sm">
             <thead className="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
@@ -626,7 +626,7 @@ export function OrdenDetalleView({
         </div>
       </div>
 
-      {/* RESUMEN TOTAL DE LA ORDEN */}
+      {/* ORDER TOTAL SUMMARY */}
       <div className="rounded-2xl border border-zinc-200 bg-zinc-900 p-6 text-white shadow-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -650,7 +650,7 @@ export function OrdenDetalleView({
         </div>
       </div>
 
-      {/* MODAL: AGREGAR REPUESTO */}
+      {/* MODAL: ADD SPARE PART */}
       {modalRepuesto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-zinc-900/40 p-4">
           <div className="my-auto max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white shadow-xl">
@@ -724,7 +724,7 @@ export function OrdenDetalleView({
         </div>
       )}
 
-      {/* MODAL: AGREGAR MANO DE OBRA */}
+      {/* MODAL: ADD LABOR */}
       {modalManoObra && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-zinc-900/40 p-4">
           <div className="my-auto max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white shadow-xl">
@@ -900,8 +900,8 @@ export function OrdenDetalleView({
                       ? (montoAPagarMO !== "" ? Number(montoAPagarMO) : null)
                       : (comisionMO !== "" ? (precio * Number(comisionMO)) / 100 : null);
                     if (pago === null || Number.isNaN(pago) || Number.isNaN(precio)) return null;
-                    // La comisión del dueño NO es costo: queda en el taller
-                    // (igual que en getGanancias). Nunca da negativo por eso.
+                    // The owner's commission is NOT a cost: it stays in the workshop
+                    // (same as in getGanancias). Never goes negative because of it.
                     const esDueno = mecanicos.find((m) => m.id === mecanicoId)?.es_dueno ?? false;
                     const taller = esDueno ? precio - ayudaLimpia : precio - pago - ayudaLimpia;
                     return (

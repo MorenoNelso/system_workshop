@@ -8,7 +8,7 @@ import {
   sanitizeText,
 } from "@/lib/sanitize";
 
-/** Valida `raw` contra un schema. Devuelve datos limpios o el primer error amigable. */
+/** Validates `raw` against a schema. Returns clean data or the first friendly error. */
 export function validate<T>(
   schema: z.ZodType<T>,
   raw: unknown,
@@ -21,7 +21,7 @@ export function validate<T>(
   return { ok: true, data: result.data };
 }
 
-/* ---------- Preprocesadores ---------- */
+/* ---------- Preprocessors ---------- */
 
 const text = (max: number, required = true) =>
   z.preprocess(
@@ -37,10 +37,10 @@ const optionalNullable = z.preprocess(
   z.string().nullable(),
 );
 
-/** UUID obligatorio (select). */
+/** Required UUID (select). */
 const id = z.string().uuid();
 
-/** UUID opcional: cadena vacía o ausente → null. */
+/** Optional UUID: empty or missing string → null. */
 const optionalId = z.preprocess(
   (v) =>
     v === undefined || (typeof v === "string" && v.trim() === "")
@@ -57,7 +57,7 @@ const optionalNumber = z.preprocess(
   z.number().nullable(),
 );
 
-/* ---------- Schemas por módulo ---------- */
+/* ---------- Schemas per module ---------- */
 
 export const clienteSchema = z.object({
   id: optionalId,
@@ -173,8 +173,8 @@ export const ordenServicioSchema = z.object({
 });
 
 export const ordenDetalleRepuestoSchema = z.object({
-  // id opcional generado en el cliente (crypto.randomUUID al abrir el modal):
-  // clave de idempotencia contra doble-tap/Enter y reintentos offline.
+  // optional id generated on the client (crypto.randomUUID when opening the modal):
+  // idempotency key against double-tap/Enter and offline retries.
   id: optionalId,
   orden_id: id,
   repuesto_id: id,
@@ -185,8 +185,8 @@ export const ordenDetalleRepuestoSchema = z.object({
 });
 
 export const ordenDetalleManoObraSchema = z.object({
-  // id opcional generado en el cliente (crypto.randomUUID al abrir el modal):
-  // clave de idempotencia contra doble-tap/Enter y reintentos offline.
+  // optional id generated on the client (crypto.randomUUID when opening the modal):
+  // idempotency key against double-tap/Enter and offline retries.
   id: optionalId,
   orden_id: id,
   empleado_id: id,

@@ -33,7 +33,7 @@ interface MecanicoLite {
   id: string;
   nombre: string;
   porcentaje_comision: number | null;
-  /** Vinculado a un administrador: su comisión queda en el taller. */
+  /** Linked to an administrator: his commission stays in the workshop. */
   es_dueno?: boolean;
 }
 
@@ -126,7 +126,7 @@ export function FacturasView({
   const [monedaId, setMonedaId] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Segundo paso de confirmación antes de emitir (la factura no se edita después)
+  // Second confirmation step before issuing (the invoice cannot be edited afterwards)
   const [confirmando, setConfirmando] = useState(false);
 
   const ordenSel = ordenesFacturables.find((o) => o.id === ordenSeleccionadaId);
@@ -152,8 +152,8 @@ export function FacturasView({
     return cumpleEstado && (cliente.includes(term) || num.includes(term));
   });
 
-  // Guard contra doble envío (doble Enter/tap): el state no frena
-  // dos submits en el mismo tick, el ref sí.
+  // Guard against double submit (double Enter/tap): state does not stop
+  // two submits in the same tick, the ref does.
   const enviandoRef = useRef(false);
 
   async function handleGenerar(e: React.FormEvent) {
@@ -193,7 +193,7 @@ export function FacturasView({
     }
   }
 
-  /* --- Venta rápida --- */
+  /* --- Quick sale --- */
   const [modalRapida, setModalRapida] = useState(false);
   const [clientesState, setClientesState] = useState(clientes);
   const [clienteRapidaId, setClienteRapidaId] = useState("");
@@ -210,7 +210,7 @@ export function FacturasView({
   const [srvMonto, setSrvMonto] = useState<number | string>("");
   const [srvMonedaId, setSrvMonedaId] = useState("");
   const [srvMecanicoId, setSrvMecanicoId] = useState("");
-  // Un solo modo de pago (antes % + override convivían y permitían guardar 0% sin darse cuenta)
+  // A single payment mode (previously % + override coexisted and allowed saving 0% unnoticed)
   const [srvModoPago, setSrvModoPago] = useState<"porcentaje" | "fijo">("porcentaje");
   const [srvComision, setSrvComision] = useState<number | string>("");
   const [srvMontoAPagar, setSrvMontoAPagar] = useState<number | string>("");
@@ -289,9 +289,9 @@ export function FacturasView({
     setGuardandoCliente(true);
     setErrorCliente(null);
 
-    // Siempre generar un temp UUID: online se usa el real de Supabase,
-    // offline se usa el temp y se pasa a la factura.
-    // navigator.onLine puede ser true aunque la red esté caída.
+    // Always generate a temp UUID: online the real Supabase one is used,
+    // offline the temp one is used and passed to the invoice.
+    // navigator.onLine may be true even when the network is down.
     const tempId = crypto.randomUUID();
 
     const res = await executeOrEnqueue("createCliente", {
@@ -309,7 +309,7 @@ export function FacturasView({
     }
 
     if ("offline" in res && res.offline) {
-      // Offline: agregar el cliente temporal a la lista y seleccionarlo
+      // Offline: add the temporary client to the list and select it
       const nuevo = { id: tempId, nombre: nuevoNombre, telefono: nuevoTelefono };
       setClientesState((prev) => [...prev, nuevo]);
       setClienteRapidaId(tempId);
@@ -317,7 +317,7 @@ export function FacturasView({
       return;
     }
 
-    // Online: usar el ID real de Supabase (puede diferir del temp)
+    // Online: use the real Supabase ID (may differ from the temp one)
     const nuevo = "data" in res ? (res.data as { id: string; nombre: string; telefono: string }) : null;
     if (nuevo) {
       setClientesState((prev) => [...prev, nuevo]);
@@ -353,7 +353,7 @@ export function FacturasView({
 
   function addServicio() {
     if (!srvDesc.trim() || srvMonto === "" || Number(srvMonto) < 0) return;
-    // Solo se envía UNA de las dos formas de pago, según el modo elegido
+    // Only ONE of the two payment modes is sent, depending on the chosen mode
     const esPorcentaje = !srvMecanicoId || srvModoPago === "porcentaje";
     const porc = esPorcentaje && srvComision !== "" ? Number(srvComision) : null;
     const fijo = srvMecanicoId && !esPorcentaje && srvMontoAPagar !== "" ? Number(srvMontoAPagar) : null;
@@ -432,7 +432,7 @@ export function FacturasView({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Cabecera */}
+      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-zinc-900">
@@ -464,7 +464,7 @@ export function FacturasView({
         </div>
       </div>
 
-      {/* Filtros */}
+      {/* Filters */}
       <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           {ESTADOS.map((e) => (
@@ -493,7 +493,7 @@ export function FacturasView({
         </div>
       </div>
 
-      {/* Listado */}
+      {/* Listing */}
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-zinc-200 text-sm">
@@ -568,7 +568,7 @@ export function FacturasView({
         </div>
       </div>
 
-      {/* Modal: Generar Factura desde Orden */}
+      {/* Modal: Generate Invoice from Order */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 p-4">
           <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
@@ -751,7 +751,7 @@ export function FacturasView({
         </div>
       )}
 
-      {/* Modal: Venta Rápida */}
+      {/* Modal: Quick Sale */}
       {modalRapida && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 p-4">
           <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
@@ -772,7 +772,7 @@ export function FacturasView({
 
             <form onSubmit={handleRapida} className="flex flex-1 flex-col overflow-hidden">
               <div className="flex-1 space-y-5 overflow-y-auto px-6 py-4">
-                {/* Cliente + moneda */}
+                {/* Client + currency */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-medium text-zinc-700">
@@ -873,7 +873,7 @@ export function FacturasView({
                   </div>
                 </div>
 
-                {/* Repuestos */}
+                {/* Spare parts */}
                 <div className="rounded-xl border border-zinc-200">
                   <div className="border-b border-zinc-100 px-4 py-2">
                     <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -949,7 +949,7 @@ export function FacturasView({
                   )}
                 </div>
 
-                {/* Servicios */}
+                {/* Services */}
                 <div className="rounded-xl border border-zinc-200">
                   <div className="border-b border-zinc-100 px-4 py-2">
                     <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">

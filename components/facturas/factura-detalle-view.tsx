@@ -98,7 +98,7 @@ export function FacturaDetalleView({
     setMontoPago(eq === null || eq === undefined ? "" : eq.toFixed(2));
   }
 
-  // Guard contra doble envío (doble Enter/tap): un pago duplicado sí mueve dinero.
+  // Guard against double submit (double Enter/tap): a duplicated payment does move money.
   const enviandoRef = useRef(false);
 
   async function handlePagar(e: React.FormEvent) {
@@ -118,7 +118,7 @@ export function FacturaDetalleView({
     enviandoRef.current = false;
 
     if ("offline" in res && res.offline) {
-      // Se cierra el modal para que no se reintente y duplique el pago al sincronizar
+      // The modal is closed so it is not retried and duplicates the payment on sync
       setModalPago(false);
       setError("Sin conexión. El pago quedó en cola y se registrará cuando vuelva internet.");
       return;
@@ -177,7 +177,7 @@ export function FacturaDetalleView({
 
   return (
     <div className="relative flex flex-col gap-6">
-      {/* Marca de agua del taller */}
+      {/* Workshop watermark */}
       {logoWatermarkUrl ? (
         <div
           className="pointer-events-none absolute inset-0 flex items-center justify-center"
@@ -192,7 +192,7 @@ export function FacturaDetalleView({
         </div>
       ) : null}
 
-      {/* Cabecera */}
+      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Link
@@ -222,7 +222,7 @@ export function FacturaDetalleView({
           </div>
         </div>
 
-        {/* Acciones por estado (anular: solo admin, el servidor también lo exige) */}
+        {/* Actions by state (void: admin only, the server also enforces it) */}
         {(factura.estado_pago === "pendiente" ||
           factura.estado_pago === "cuotas" ||
           factura.estado_pago === "pagada") && (
@@ -246,7 +246,7 @@ export function FacturaDetalleView({
                 type="button"
                 onClick={() => {
                   setError(null);
-                  // Prefijar el saldo pendiente (no el total) al abrir.
+                  // Prefill the pending balance (not the total) when opening.
                   setMontoPago(Number(factura.saldo_pendiente).toFixed(2));
                   setModalPago(true);
                 }}
@@ -265,7 +265,7 @@ export function FacturaDetalleView({
         </div>
       )}
 
-      {/* Información */}
+      {/* Information */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
           <h3 className="border-b border-zinc-100 pb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -341,7 +341,7 @@ export function FacturaDetalleView({
         </div>
       </div>
 
-      {/* Repuestos */}
+      {/* Spare parts */}
       <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
         <h2 className="text-base font-semibold tracking-tight text-zinc-900">
           Repuestos facturados
@@ -407,7 +407,7 @@ export function FacturaDetalleView({
         </div>
       </div>
 
-      {/* Mano de obra */}
+      {/* Labor */}
       <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
         <h2 className="text-base font-semibold tracking-tight text-zinc-900">
           Mano de obra facturada
@@ -472,7 +472,7 @@ export function FacturaDetalleView({
         </div>
       </div>
 
-      {/* Resumen + equivalencias */}
+      {/* Summary + equivalences */}
       <div className="rounded-2xl border border-zinc-200 bg-zinc-900 p-6 text-white shadow-sm">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex flex-wrap items-center gap-6 text-right">
@@ -524,7 +524,7 @@ export function FacturaDetalleView({
         </div>
       </div>
 
-      {/* Pagos */}
+      {/* Payments */}
       <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
         <h2 className="text-base font-semibold tracking-tight text-zinc-900">
           Pagos
@@ -574,7 +574,7 @@ export function FacturaDetalleView({
         )}
       </div>
 
-      {/* Modal: Registrar Pago */}
+      {/* Modal: Register Payment */}
       {modalPago && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 p-4">
           <div className="w-full max-w-md overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
@@ -674,7 +674,7 @@ export function FacturaDetalleView({
         </div>
       )}
 
-      {/* Modal: Anular factura */}
+      {/* Modal: Void invoice */}
       {modalAnular && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-zinc-900/40 p-4">
           <div className="my-auto max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white shadow-xl">
